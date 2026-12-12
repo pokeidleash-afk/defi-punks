@@ -10,7 +10,6 @@ export async function GET() {
     if (!apiKey) {
       return NextResponse.json(
         {
-          source: "The Graph",
           error: "THE_GRAPH_API_KEY não configurada.",
         },
         { status: 500 }
@@ -20,7 +19,7 @@ export async function GET() {
     const query = `
       {
         liquidityPools(
-          first: 10
+          first: 1
           orderBy: totalValueLockedUSD
           orderDirection: desc
         ) {
@@ -28,10 +27,7 @@ export async function GET() {
           name
           symbol
           totalValueLockedUSD
-          totalLiquidityUSD
           cumulativeVolumeUSD
-          cumulativeSwapCount
-          lastUpdateTimestamp
           inputTokens {
             id
             symbol
@@ -50,30 +46,26 @@ export async function GET() {
           "Content-Type": "application/json",
           Authorization: `Bearer ${apiKey}`,
         },
-        body: JSON.stringify({
-          query,
-        }),
+        body: JSON.stringify({ query }),
         cache: "no-store",
       }
     );
 
     const data = await response.json();
 
+    const graphPool = data?.data?.liquidityPools?.[0];
+
     return NextResponse.json({
       source: "The Graph",
-      protocol: "Uniswap V3",
-      network: "Ethereum",
-      status: response.ok ? "online" : "error",
-      pools: data?.data?.liquidityPools ?? [],
+      graphPool,
       errors: data?.errors ?? null,
     });
   } catch (error) {
-    console.error("The Graph Uniswap error:", error);
+    console.error(error);
 
     return NextResponse.json(
       {
-        source: "The Graph",
-        error: "Não foi possível consultar as pools.",
+        error: "Erro ao consultar o The Graph.",
       },
       { status: 500 }
     );
