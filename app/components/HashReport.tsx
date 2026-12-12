@@ -1,358 +1,962 @@
 "use client";
 
-type HashReportProps = {
-  pools?: any[];
-  coins?: any[];
-  generatedAt?: string;
+type Coin = {
+  rank: number;
+  id: string;
+  name: string;
+  symbol: string;
+  image?: string;
+  priceUsd: number | null;
+  marketCapUsd: number | null;
+  volume24hUsd: number | null;
+  change1h: number | null;
+  change24h: number | null;
+  change7d: number | null;
 };
 
-function fmtUsd(value: number | null | undefined) {
-  if (value == null || Number.isNaN(value)) return "—";
+type Pool = {
+  id?: string;
+  name?: string;
+  pair?: string;
+  symbol?: string;
+  token0?: {
+    symbol?: string;
+    name?: string;
+  };
+  token1?: {
+    symbol?: string;
+    name?: string;
+  };
+  dex?: string;
+  network?: string;
+  feeTier?: number | string;
+  totalValueLockedUSD?: number | string;
+  tvl?: number | string;
+  volumeUSD?: number | string;
+  volume24h?: number | string;
+};
+
+type HashReportProps = {
+  pools?: Pool[];
+  coins?: Coin[];
+};
+
+function numberValue(value: number | string | null | undefined) {
+  if (value == null || value === "") return null;
+
+  const number = Number(value);
+
+  return Number.isFinite(number) ? number : null;
+}
+
+function money(
+  value: number | null | undefined,
+  decimals = 2
+) {
+  if (value == null || Number.isNaN(value)) {
+    return "—";
+  }
 
   return new Intl.NumberFormat("en-US", {
     style: "currency",
     currency: "USD",
-    maximumFractionDigits: value >= 1000 ? 0 : 2,
+    maximumFractionDigits: decimals,
   }).format(value);
 }
 
-function fmtPct(value: number | null | undefined) {
-  if (value == null || Number.isNaN(value)) return "—";
+function compactMoney(
+  value: number | null | undefined
+) {
+  if (value == null || Number.isNaN(value)) {
+    return "—";
+  }
+
+  return new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: "USD",
+    notation: "compact",
+    maximumFractionDigits: 2,
+  }).format(value);
+}
+
+function percent(
+  value: number | null | undefined
+) {
+  if (value == null || Number.isNaN(value)) {
+    return "—";
+  }
 
   const sign = value >= 0 ? "+" : "";
 
   return sign + value.toFixed(2) + "%";
 }
 
+function coinBySymbol(
+  coins: Coin[],
+  symbol: string
+) {
+  const target = symbol.toLowerCase();
+
+  return (
+    coins.find(
+      (coin) =>
+        coin.symbol.toLowerCase() === target
+    ) ?? null
+  );
+}
+
+function poolName(pool: Pool) {
+  if (pool.pair) return pool.pair;
+  if (pool.name) return pool.name;
+  if (pool.symbol) return pool.symbol;
+
+  const token0 =
+    pool.token0?.symbol ??
+    pool.token0?.name;
+
+  const token1 =
+    pool.token1?.symbol ??
+    pool.token1?.name;
+
+  if (token0 && token1) {
+    return token0 + "/" + token1;
+  }
+
+  return "POOL";
+}
+
+function poolTvl(pool: Pool) {
+  const value =
+    pool.tvl ??
+    pool.totalValueLockedUSD ??
+    null;
+
+  return numberValue(value);
+}
+
+function poolVolume(pool: Pool) {
+  const value =
+    pool.volume24h ??
+    pool.volumeUSD ??
+    null;
+
+  return numberValue(value);
+}
+
+function poolRatio(pool: Pool) {
+  const tvl = poolTvl(pool);
+  const volume = poolVolume(pool);
+
+  if (tvl == null || tvl === 0 || volume == null) {
+    return null;
+  }
+
+  return volume / tvl;
+}
+
+function formatDate() {
+  return new Intl.DateTimeFormat(
+    "pt-BR",
+    {
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+    }
+  ).format(new Date());
+}
+
 export default function HashReport({
   pools = [],
   coins = [],
-  generatedAt,
 }: HashReportProps) {
-  const btc =
-    coins.find(
-      (coin) =>
-        String(coin.symbol ?? "").toLowerCase() === "btc" ||
-        String(coin.id ?? "").toLowerCase() === "bitcoin"
-    ) ?? null;
+  const btc = coinBySymbol(coins, "btc");
+  const eth = coinBySymbol(coins, "eth");
+  const sol = coinBySymbol(coins, "sol");
 
-  const eth =
-    coins.find(
-      (coin) =>
-        String(coin.symbol ?? "").toLowerCase() === "eth" ||
-        String(coin.id ?? "").toLowerCase() === "ethereum"
-    ) ?? null;
+  const validPools = pools.filter(
+    (pool) => poolTvl(pool) != null
+  );
 
-  const sol =
-    coins.find(
-      (coin) =>
-        String(coin.symbol ?? "").toLowerCase() === "sol" ||
-        String(coin.id ?? "").toLowerCase() === "solana"
-    ) ?? null;
+  const totalTvl = validPools.reduce(
+    (sum, pool) =>
+      sum + (poolTvl(pool) ?? 0),
+    0
+  );
 
-  const topPool = pools.length > 0 ? pools[0] : null;
+  const totalVolume = validPools.reduce(
+    (sum, pool) =>
+      sum + (poolVolume(pool) ?? 0),
+    0
+  );
 
-  const today =
-    generatedAt ||
-    new Date().toLocaleDateString("pt-BR");
+  const topPools = [...validPools]
+    .sort(
+      (a, b) =>
+        (poolTvl(b) ?? 0) -
+        (poolTvl(a) ?? 0)
+    )
+    .slice(0, 8);
+
+  const topVolumePool =
+    [...validPools].sort(
+      (a, b) =>
+        (poolVolume(b) ?? 0) -
+        (poolVolume(a) ?? 0)
+    )[0] ?? null;
+
+  const btcChange = btc?.change24h ?? null;
+  const ethChange = eth?.change24h ?? null;
+  const solChange = sol?.change24h ?? null;
+
+  const marketAverage =
+    [
+      btcChange,
+      ethChange,
+      solChange,
+    ].filter(
+      (value): value is number =>
+        value != null
+    );
+
+  const averageChange =
+    marketAverage.length > 0
+      ? marketAverage.reduce(
+          (sum, value) => sum + value,
+          0
+        ) / marketAverage.length
+      : null;
+
+  let riskMode = "GRADUAL";
+
+  if (
+    averageChange != null &&
+    averageChange > 3
+  ) {
+    riskMode = "CAUTIOUS";
+  }
+
+  if (
+    averageChange != null &&
+    averageChange < -5
+  ) {
+    riskMode = "DEFENSIVE";
+  }
 
   return (
-    <section className="hash-report">
-      <div>
-        <div>DeFi.Punks™ // DESK INSTITUCIONAL</div>
+    <div className="hash-report">
 
-        <h1>
-          HASH <span>REPORT</span> 3.0
-        </h1>
+      {/* HEADER */}
 
+      <header className="hash-header">
         <div>
-          NEO™ ANALYST SYSTEM // EDIÇÃO DIÁRIA // {today}
-        </div>
+          <div className="hash-kicker">
+            DeFi.Punks™ // DESK INSTITUCIONAL
+          </div>
 
-        <div>
-          ● NEO™ ONLINE
-          <br />
-          RISK ENGINE // ACTIVE
-        </div>
-      </div>
+          <h1 className="hash-title">
+            HASH REPORT <span>3.0</span>
+          </h1>
 
-      <hr />
-
-      <div>
-        <strong>MARKET INTELLIGENCE</strong>
-
-        <p>
-          Estrutura de mercado monitorada através dos dados
-          disponíveis no Pool Radar.
-        </p>
-      </div>
-
-      <hr />
-
-      <div>
-        <h2>MARKET SNAPSHOT</h2>
-
-        <div>
-          <h3>BTC / USD</h3>
-
-          <strong>
-            {fmtUsd(
-              btc?.priceUsd ??
-                btc?.current_price
-            )}
-          </strong>
-
-          <div>
-            {fmtPct(
-              btc?.change24h ??
-                btc?.price_change_percentage_24h
-            )}
+          <div className="hash-subtitle">
+            NEO™ ANALYST SYSTEM // EDIÇÃO DIÁRIA //{" "}
+            {formatDate()}
           </div>
         </div>
 
-        <div>
-          <h3>ETH / USD</h3>
+        <div className="hash-status">
+          <div className="status-online">
+            ● NEO™ ONLINE
+          </div>
 
-          <strong>
-            {fmtUsd(
-              eth?.priceUsd ??
-                eth?.current_price
-            )}
-          </strong>
-
-          <div>
-            {fmtPct(
-              eth?.change24h ??
-                eth?.price_change_percentage_24h
-            )}
+          <div className="status-risk">
+            RISK ENGINE // ACTIVE
           </div>
         </div>
+      </header>
 
-        <div>
-          <h3>SOL / USD</h3>
+      {/* INTELLIGENCE */}
 
-          <strong>
-            {fmtUsd(
-              sol?.priceUsd ??
-                sol?.current_price
-            )}
-          </strong>
+      <section className="hash-intelligence">
+        <div className="section-label">
+          MARKET INTELLIGENCE
+        </div>
 
-          <div>
-            {fmtPct(
-              sol?.change24h ??
-                sol?.price_change_percentage_24h
-            )}
+        <p>
+          Estrutura de mercado monitorada
+          através dos dados disponíveis no
+          Pool Radar.
+        </p>
+
+        <div className="source-line">
+          LIVE DATA // COINGECKO · UNISWAP ·
+          THE GRAPH · POOL RADAR
+        </div>
+      </section>
+
+      {/* SNAPSHOT */}
+
+      <section className="hash-section">
+
+        <div className="section-heading">
+          <span>MARKET SNAPSHOT</span>
+          <small>01 / LIVE MARKET</small>
+        </div>
+
+        <div className="market-grid">
+
+          <div className="market-card">
+            <div className="card-label">
+              BTC / USD
+            </div>
+
+            <div className="card-price">
+              {money(btc?.priceUsd)}
+            </div>
+
+            <div
+              className={
+                btcChange != null &&
+                btcChange >= 0
+                  ? "positive"
+                  : "negative"
+              }
+            >
+              {percent(btcChange)}
+            </div>
+
+            <div className="card-meta">
+              MARKET DATA // COINGECKO
+            </div>
           </div>
+
+          <div className="market-card">
+            <div className="card-label">
+              ETH / USD
+            </div>
+
+            <div className="card-price">
+              {money(eth?.priceUsd)}
+            </div>
+
+            <div
+              className={
+                ethChange != null &&
+                ethChange >= 0
+                  ? "positive"
+                  : "negative"
+              }
+            >
+              {percent(ethChange)}
+            </div>
+
+            <div className="card-meta">
+              MARKET DATA // COINGECKO
+            </div>
+          </div>
+
+          <div className="market-card">
+            <div className="card-label">
+              SOL / USD
+            </div>
+
+            <div className="card-price">
+              {money(sol?.priceUsd)}
+            </div>
+
+            <div
+              className={
+                solChange != null &&
+                solChange >= 0
+                  ? "positive"
+                  : "negative"
+              }
+            >
+              {percent(solChange)}
+            </div>
+
+            <div className="card-meta">
+              MARKET DATA // COINGECKO
+            </div>
+          </div>
+
+          <div className="market-card highlight">
+            <div className="card-label">
+              POOLS MONITORADAS
+            </div>
+
+            <div className="card-price">
+              {pools.length}
+            </div>
+
+            <div className="positive">
+              {validPools.length} COM TVL
+            </div>
+
+            <div className="card-meta">
+              UNISWAP / THE GRAPH
+            </div>
+          </div>
+
         </div>
-
-        <div>
-          <h3>POOLS MONITORADAS</h3>
-
-          <strong>{pools.length}</strong>
-        </div>
-      </div>
-
-      <hr />
-
-      <section>
-        <h2>01 — EXECUTIVE SUMMARY</h2>
-
-        <p>
-          O HASH REPORT 3.0 consolida os principais sinais
-          de mercado do ecossistema DeFi.Punks™, com foco em
-          liquidez, preços, volume e estrutura de mercado.
-        </p>
-
-        <p>
-          NEO™ STATUS: monitoramento operacional ativo.
-        </p>
-
-        <p>
-          RISK MODE: análise gradual.
-        </p>
       </section>
 
-      <hr />
+      {/* EXECUTIVE SUMMARY */}
 
-      <section>
-        <h2>02 — MARKET STRUCTURE</h2>
+      <section className="hash-section">
 
-        <div>
-          <h3>FEAR & GREED</h3>
-          <strong>—</strong>
-          <p>Aguardando fonte.</p>
+        <div className="section-heading">
+          <span>01 — EXECUTIVE SUMMARY</span>
+          <small>NEO™ CORE ENGINE</small>
         </div>
 
-        <div>
-          <h3>BTC DOMINANCE</h3>
-          <strong>—</strong>
-          <p>Aguardando fonte.</p>
-        </div>
+        <div className="executive-grid">
 
-        <div>
-          <h3>STABLECOINS</h3>
-          <strong>—</strong>
-          <p>Aguardando fonte.</p>
-        </div>
-
-        <div>
-          <h3>ALTCOIN INDEX</h3>
-          <strong>—</strong>
-          <p>Aguardando fonte.</p>
-        </div>
-      </section>
-
-      <hr />
-
-      <section>
-        <h2>03 — LIQUIDITY INTELLIGENCE</h2>
-
-        {pools.length === 0 ? (
-          <p>Nenhuma pool disponível no momento.</p>
-        ) : (
-          <table>
-            <thead>
-              <tr>
-                <th>POOL</th>
-                <th>DEX</th>
-                <th>TVL</th>
-                <th>VOLUME</th>
-                <th>STATUS</th>
-              </tr>
-            </thead>
-
-            <tbody>
-              {pools.slice(0, 8).map((pool, index) => (
-                <tr key={pool.id ?? index}>
-                  <td>
-                    {pool.pair ??
-                      pool.symbol ??
-                      "TOKEN / TOKEN"}
-                  </td>
-
-                  <td>
-                    {pool.dex ??
-                      pool.protocol ??
-                      "Uniswap"}
-                  </td>
-
-                  <td>
-                    {fmtUsd(
-                      pool.tvl ??
-                        pool.totalValueLockedUSD ??
-                        pool.tvlUsd
-                    )}
-                  </td>
-
-                  <td>
-                    {fmtUsd(
-                      pool.volume24h ??
-                        pool.volumeUSD ??
-                        pool.volume24hUsd
-                    )}
-                  </td>
-
-                  <td>ACTIVE</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </section>
-
-      <hr />
-
-      <section>
-        <h2>04 — TOP LIQUIDITY SIGNAL</h2>
-
-        {topPool ? (
-          <div>
-            <h3>POOL DE MAIOR PRIORIDADE</h3>
-
-            <strong>
-              {topPool.pair ??
-                topPool.symbol ??
-                "TOKEN / TOKEN"}
-            </strong>
+          <div className="executive-main">
+            <p>
+              O HASH REPORT 3.0 consolida os
+              principais sinais de mercado do
+              ecossistema DeFi.Punks™, com foco
+              em liquidez, preços, volume e
+              estrutura de mercado.
+            </p>
 
             <p>
-              TVL:{" "}
-              {fmtUsd(
-                topPool.tvl ??
-                  topPool.totalValueLockedUSD ??
-                  topPool.tvlUsd
-              )}
+              O motor NEO™ utiliza os dados
+              atualmente disponíveis no Pool Radar
+              para construir uma leitura
+              operacional do mercado.
             </p>
           </div>
+
+          <div className="executive-status">
+
+            <div>
+              <span>NEO™ STATUS</span>
+              <strong>
+                MONITORAMENTO ATIVO
+              </strong>
+            </div>
+
+            <div>
+              <span>RISK MODE</span>
+              <strong>{riskMode}</strong>
+            </div>
+
+            <div>
+              <span>POOLS</span>
+              <strong>{pools.length}</strong>
+            </div>
+
+          </div>
+
+        </div>
+      </section>
+
+      {/* MARKET STRUCTURE */}
+
+      <section className="hash-section">
+
+        <div className="section-heading">
+          <span>02 — MARKET STRUCTURE</span>
+          <small>MACRO SIGNALS</small>
+        </div>
+
+        <div className="structure-grid">
+
+          <div className="signal-card">
+            <span>FEAR &amp; GREED</span>
+            <strong>—</strong>
+            <small>
+              Fonte externa aguardando integração.
+            </small>
+          </div>
+
+          <div className="signal-card">
+            <span>BTC DOMINANCE</span>
+            <strong>—</strong>
+            <small>
+              Fonte externa aguardando integração.
+            </small>
+          </div>
+
+          <div className="signal-card">
+            <span>STABLECOINS</span>
+            <strong>—</strong>
+            <small>
+              Fonte externa aguardando integração.
+            </small>
+          </div>
+
+          <div className="signal-card">
+            <span>ALTCOIN INDEX</span>
+            <strong>—</strong>
+            <small>
+              Fonte externa aguardando integração.
+            </small>
+          </div>
+
+        </div>
+      </section>
+
+      {/* LIQUIDITY */}
+
+      <section className="hash-section">
+
+        <div className="section-heading">
+          <span>03 — LIQUIDITY INTELLIGENCE</span>
+          <small>POOL RADAR</small>
+        </div>
+
+        <div className="liquidity-summary">
+
+          <div>
+            <span>TOTAL TVL</span>
+            <strong>
+              {compactMoney(totalTvl)}
+            </strong>
+          </div>
+
+          <div>
+            <span>VOLUME MONITORADO</span>
+            <strong>
+              {compactMoney(totalVolume)}
+            </strong>
+          </div>
+
+          <div>
+            <span>POOLS COM TVL</span>
+            <strong>
+              {validPools.length}
+            </strong>
+          </div>
+
+        </div>
+
+        {topPools.length > 0 ? (
+          <div className="pool-table">
+
+            <div className="pool-row pool-head">
+              <span>POOL</span>
+              <span>DEX</span>
+              <span>NETWORK</span>
+              <span>TVL</span>
+              <span>VOL / TVL</span>
+            </div>
+
+            {topPools.map(
+              (pool, index) => (
+                <div
+                  className="pool-row"
+                  key={
+                    pool.id ??
+                    poolName(pool) +
+                      "-" +
+                      index
+                  }
+                >
+                  <span>
+                    <b>
+                      {poolName(pool)}
+                    </b>
+                  </span>
+
+                  <span>
+                    {pool.dex ?? "—"}
+                  </span>
+
+                  <span>
+                    {pool.network ?? "—"}
+                  </span>
+
+                  <span className="green">
+                    {compactMoney(
+                      poolTvl(pool)
+                    )}
+                  </span>
+
+                  <span className="cyan">
+                    {poolRatio(pool) == null
+                      ? "—"
+                      : poolRatio(
+                          pool
+                        )!.toFixed(2) + "x"}
+                  </span>
+                </div>
+              )
+            )}
+
+          </div>
         ) : (
-          <p>Aguardando dados das pools.</p>
+          <div className="empty-state">
+            Nenhuma pool disponível no
+            momento.
+          </div>
         )}
+
       </section>
 
-      <hr />
+      {/* TOP SIGNAL */}
 
-      <section>
-        <h2>05 — LP RANGE SCENARIOS</h2>
+      <section className="hash-section">
 
-        <div>
-          <h3>CONSERVADOR</h3>
-
-          <strong>WIDE</strong>
-
-          <p>
-            Maior durabilidade de range e menor necessidade
-            de gestão.
-          </p>
+        <div className="section-heading">
+          <span>04 — TOP LIQUIDITY SIGNAL</span>
+          <small>NEO™ SIGNAL ENGINE</small>
         </div>
 
-        <div>
-          <h3>BALANCED</h3>
+        {topVolumePool ? (
+          <div className="top-signal">
 
-          <strong>MEDIUM</strong>
+            <div>
+              <span>POOL</span>
+              <strong>
+                {poolName(topVolumePool)}
+              </strong>
+            </div>
 
-          <p>
-            Equilíbrio entre eficiência de capital e
-            durabilidade.
-          </p>
+            <div>
+              <span>TVL</span>
+              <strong>
+                {compactMoney(
+                  poolTvl(topVolumePool)
+                )}
+              </strong>
+            </div>
+
+            <div>
+              <span>VOLUME</span>
+              <strong>
+                {compactMoney(
+                  poolVolume(topVolumePool)
+                )}
+              </strong>
+            </div>
+
+            <div>
+              <span>VOL / TVL</span>
+              <strong>
+                {poolRatio(
+                  topVolumePool
+                ) == null
+                  ? "—"
+                  : poolRatio(
+                      topVolumePool
+                    )!.toFixed(2) + "x"}
+              </strong>
+            </div>
+
+          </div>
+        ) : (
+          <div className="empty-state">
+            Aguardando dados das pools.
+          </div>
+        )}
+
+      </section>
+
+      {/* TECHNICAL */}
+
+      <section className="hash-section">
+
+        <div className="section-heading">
+          <span>05 — TECHNICAL ANALYSIS</span>
+          <small>MARKET 24H</small>
         </div>
 
-        <div>
-          <h3>CONCENTRATED</h3>
+        <div className="technical-grid">
 
-          <strong>HIGH RISK</strong>
+          {[btc, eth, sol]
+            .map((coin) => {
+              if (!coin) return null;
 
-          <p>
-            Maior eficiência potencial, porém exige gestão
-            frequente.
-          </p>
-        </div>
+              return (
+                <div
+                  className="technical-card"
+                  key={coin.id}
+                >
+                  <div className="technical-symbol">
+                    {coin.symbol.toUpperCase()}
+                  </div>
 
-        <div>
-          <h3>NEO MODE</h3>
+                  <strong>
+                    {money(
+                      coin.priceUsd
+                    )}
+                  </strong>
 
-          <strong>GRADUAL</strong>
+                  <div
+                    className={
+                      coin.change24h != null &&
+                      coin.change24h >= 0
+                        ? "positive"
+                        : "negative"
+                    }
+                  >
+                    24H{" "}
+                    {percent(
+                      coin.change24h
+                    )}
+                  </div>
 
-          <p>
-            Evitar concentração excessiva em movimentos de
-            alta volatilidade.
-          </p>
+                  <div className="technical-line">
+                    <span>1H</span>
+                    <b>
+                      {percent(
+                        coin.change1h
+                      )}
+                    </b>
+                  </div>
+
+                  <div className="technical-line">
+                    <span>7D</span>
+                    <b>
+                      {percent(
+                        coin.change7d
+                      )}
+                    </b>
+                  </div>
+
+                  <div className="technical-line">
+                    <span>MARKET CAP</span>
+                    <b>
+                      {compactMoney(
+                        coin.marketCapUsd
+                      )}
+                    </b>
+                  </div>
+
+                  <div className="technical-line">
+                    <span>VOLUME</span>
+                    <b>
+                      {compactMoney(
+                        coin.volume24hUsd
+                      )}
+                    </b>
+                  </div>
+
+                </div>
+              );
+            })}
+
         </div>
       </section>
 
-      <hr />
+      {/* ETF / MACRO */}
 
-      <footer>
-        DeFi.Punks™ HASH REPORT 3.0 — NEO™ ANALYST
-        <br />
-        FONTES: COINGECKO · UNISWAP · THE GRAPH · POOL RADAR
-        <br />
-        ESTE RELATÓRIO É EXCLUSIVAMENTE EDUCACIONAL E NÃO
-        CONSTITUI RECOMENDAÇÃO DE INVESTIMENTO.
-        <br />
-        MERCADOS DE CRIPTOATIVOS ENVOLVEM RISCO SUBSTANCIAL
-        DE PERDA.
+      <section className="hash-section">
+
+        <div className="section-heading">
+          <span>06 — MACRO FLOW</span>
+          <small>EXTERNAL SOURCES</small>
+        </div>
+
+        <div className="macro-grid">
+
+          <div className="macro-card">
+            <span>BTC ETF FLOW</span>
+            <strong>—</strong>
+            <small>
+              CoinGlass / ETF source
+              aguardando integração.
+            </small>
+          </div>
+
+          <div className="macro-card">
+            <span>ETH ETF FLOW</span>
+            <strong>—</strong>
+            <small>
+              CoinGlass / ETF source
+              aguardando integração.
+            </small>
+          </div>
+
+          <div className="macro-card">
+            <span>SOL ETF FLOW</span>
+            <strong>—</strong>
+            <small>
+              Fonte externa aguardando integração.
+            </small>
+          </div>
+
+          <div className="macro-card">
+            <span>STABLECOIN FLOW</span>
+            <strong>—</strong>
+            <small>
+              DeFiLlama / Artemis
+              aguardando integração.
+            </small>
+          </div>
+
+        </div>
+      </section>
+
+      {/* LIQUIDATION */}
+
+      <section className="hash-section">
+
+        <div className="section-heading">
+          <span>07 — LIQUIDATION MAP</span>
+          <small>BTC / 1D</small>
+        </div>
+
+        <div className="liquidation-panel">
+
+          <div className="liquidation-axis">
+            <span>LOWER LIQUIDITY</span>
+            <span>BTC</span>
+            <span>UPPER LIQUIDITY</span>
+          </div>
+
+          <div className="liquidation-bar">
+
+            <div className="liq-zone">
+              83K — 85K
+            </div>
+
+            <div className="liq-current">
+              BTC
+              <strong>
+                {money(
+                  btc?.priceUsd
+                )}
+              </strong>
+            </div>
+
+            <div className="liq-zone">
+              87.3K — 90.5K
+            </div>
+
+          </div>
+
+          <p>
+            Mapa conceitual de zonas de
+            aceleração de volatilidade. Não
+            representa direção futura do preço.
+          </p>
+
+        </div>
+      </section>
+
+      {/* LP SCENARIOS */}
+
+      <section className="hash-section">
+
+        <div className="section-heading">
+          <span>08 — LP RANGE SCENARIOS</span>
+          <small>NEO™ LIQUIDITY ENGINE</small>
+        </div>
+
+        <div className="scenario-grid">
+
+          <div className="scenario-card">
+            <span>CONSERVADOR</span>
+            <strong>WIDE</strong>
+            <p>
+              Maior durabilidade de range e menor
+              necessidade de gestão.
+            </p>
+          </div>
+
+          <div className="scenario-card active">
+            <span>BALANCED</span>
+            <strong>MEDIUM</strong>
+            <p>
+              Equilíbrio entre eficiência de
+              capital e durabilidade.
+            </p>
+          </div>
+
+          <div className="scenario-card danger">
+            <span>CONCENTRATED</span>
+            <strong>HIGH RISK</strong>
+            <p>
+              Maior eficiência potencial, porém
+              exige gestão frequente.
+            </p>
+          </div>
+
+        </div>
+
+        <div className="neo-mode">
+
+          <span>NEO MODE</span>
+
+          <strong>
+            {riskMode}
+          </strong>
+
+          <p>
+            Evitar concentração excessiva em
+            movimentos de alta volatilidade.
+          </p>
+
+        </div>
+
+      </section>
+
+      {/* RAINBOW */}
+
+      <section className="hash-section">
+
+        <div className="section-heading">
+          <span>09 — RAINBOW CONTEXT</span>
+          <small>BTC LONG TERM</small>
+        </div>
+
+        <div className="rainbow-panel">
+
+          <div className="rainbow-line">
+            HISTORICAL LOWER ZONE
+          </div>
+
+          <div className="rainbow-line">
+            INTERMEDIATE MARKET ZONE
+          </div>
+
+          <div className="rainbow-line">
+            HIGH HEAT ZONE
+          </div>
+
+          <p>
+            Indicador exclusivamente contextual.
+            Não deve ser utilizado isoladamente
+            como gatilho de alocação.
+          </p>
+
+        </div>
+
+      </section>
+
+      {/* FOOTER */}
+
+      <footer className="hash-footer">
+
+        <div>
+          DeFi.Punks™ HASH REPORT 3.0
+        </div>
+
+        <div>
+          NEO™ ANALYST // EDIÇÃO DIÁRIA
+        </div>
+
+        <div>
+          FONTES: COINGECKO · UNISWAP ·
+          THE GRAPH · POOL RADAR
+        </div>
+
+        <div>
+          ESTE RELATÓRIO É EXCLUSIVAMENTE
+          EDUCACIONAL E NÃO CONSTITUI
+          RECOMENDAÇÃO DE INVESTIMENTO.
+        </div>
+
+        <div>
+          MERCADOS DE CRIPTOATIVOS ENVOLVEM
+          RISCO SUBSTANCIAL DE PERDA.
+        </div>
+
       </footer>
-    </section>
+
+    </div>
   );
 }
