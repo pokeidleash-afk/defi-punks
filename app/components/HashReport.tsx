@@ -19,21 +19,40 @@ type Pool = {
   name?: string;
   pair?: string;
   symbol?: string;
+
   token0?: {
     symbol?: string;
     name?: string;
   };
+
   token1?: {
     symbol?: string;
     name?: string;
   };
+
   dex?: string;
   network?: string;
   feeTier?: number | string;
+
   totalValueLockedUSD?: number | string;
+  totalValueLockedUsd?: number | string;
+  totalValueLocked?: number | string;
+
   tvl?: number | string;
+  tvlUSD?: number | string;
+  tvlUsd?: number | string;
+
+  liquidityUSD?: number | string;
+  liquidityUsd?: number | string;
+
   volumeUSD?: number | string;
+  volumeUsd?: number | string;
+
   volume24h?: number | string;
+  volume24hUSD?: number | string;
+  volume24hUsd?: number | string;
+
+  [key: string]: unknown;
 };
 
 type HashReportProps = {
@@ -41,12 +60,45 @@ type HashReportProps = {
   coins?: Coin[];
 };
 
-function numberValue(value: number | string | null | undefined) {
-  if (value == null || value === "") return null;
+function numberValue(
+  value: number | string | null | undefined
+) {
+  if (value == null || value === "") {
+    return null;
+  }
 
-  const number = Number(value);
+  if (typeof value === "number") {
+    return Number.isFinite(value) ? value : null;
+  }
+
+  const cleaned = String(value)
+    .replace(/\$/g, "")
+    .replace(/,/g, "")
+    .replace(/%/g, "")
+    .trim();
+
+  const number = Number(cleaned);
 
   return Number.isFinite(number) ? number : null;
+}
+
+function firstNumber(
+  values: unknown[]
+) {
+  for (const value of values) {
+    if (
+      typeof value === "number" ||
+      typeof value === "string"
+    ) {
+      const parsed = numberValue(value);
+
+      if (parsed != null) {
+        return parsed;
+      }
+    }
+  }
+
+  return null;
 }
 
 function money(
@@ -106,9 +158,17 @@ function coinBySymbol(
 }
 
 function poolName(pool: Pool) {
-  if (pool.pair) return pool.pair;
-  if (pool.name) return pool.name;
-  if (pool.symbol) return pool.symbol;
+  if (pool.pair) {
+    return pool.pair;
+  }
+
+  if (pool.name) {
+    return pool.name;
+  }
+
+  if (pool.symbol) {
+    return pool.symbol;
+  }
 
   const token0 =
     pool.token0?.symbol ??
@@ -126,28 +186,59 @@ function poolName(pool: Pool) {
 }
 
 function poolTvl(pool: Pool) {
-  const value =
-    pool.tvl ??
-    pool.totalValueLockedUSD ??
-    null;
+  return firstNumber([
+    pool.tvl,
+    pool.tvlUSD,
+    pool.tvlUsd,
+    pool.totalValueLockedUSD,
+    pool.totalValueLockedUsd,
+    pool.totalValueLocked,
+    pool.liquidityUSD,
+    pool.liquidityUsd,
 
-  return numberValue(value);
+    (pool as any)?.stats?.tvl,
+    (pool as any)?.stats?.tvlUSD,
+    (pool as any)?.stats?.tvlUsd,
+
+    (pool as any)?.liquidity?.usd,
+    (pool as any)?.liquidity?.USD,
+
+    (pool as any)?.metrics?.tvl,
+    (pool as any)?.metrics?.tvlUSD,
+    (pool as any)?.metrics?.tvlUsd,
+  ]);
 }
 
 function poolVolume(pool: Pool) {
-  const value =
-    pool.volume24h ??
-    pool.volumeUSD ??
-    null;
+  return firstNumber([
+    pool.volume24h,
+    pool.volume24hUSD,
+    pool.volume24hUsd,
+    pool.volumeUSD,
+    pool.volumeUsd,
 
-  return numberValue(value);
+    (pool as any)?.stats?.volume24h,
+    (pool as any)?.stats?.volume24hUSD,
+    (pool as any)?.stats?.volume24hUsd,
+
+    (pool as any)?.volume?.usd,
+    (pool as any)?.volume?.USD,
+
+    (pool as any)?.metrics?.volume24h,
+    (pool as any)?.metrics?.volume24hUSD,
+    (pool as any)?.metrics?.volume24hUsd,
+  ]);
 }
 
 function poolRatio(pool: Pool) {
   const tvl = poolTvl(pool);
   const volume = poolVolume(pool);
 
-  if (tvl == null || tvl === 0 || volume == null) {
+  if (
+    tvl == null ||
+    tvl === 0 ||
+    volume == null
+  ) {
     return null;
   }
 
@@ -204,19 +295,23 @@ export default function HashReport({
         (poolVolume(a) ?? 0)
     )[0] ?? null;
 
-  const btcChange = btc?.change24h ?? null;
-  const ethChange = eth?.change24h ?? null;
-  const solChange = sol?.change24h ?? null;
+  const btcChange =
+    btc?.change24h ?? null;
 
-  const marketAverage =
-    [
-      btcChange,
-      ethChange,
-      solChange,
-    ].filter(
-      (value): value is number =>
-        value != null
-    );
+  const ethChange =
+    eth?.change24h ?? null;
+
+  const solChange =
+    sol?.change24h ?? null;
+
+  const marketAverage = [
+    btcChange,
+    ethChange,
+    solChange,
+  ].filter(
+    (value): value is number =>
+      value != null
+  );
 
   const averageChange =
     marketAverage.length > 0
@@ -245,8 +340,6 @@ export default function HashReport({
   return (
     <div className="hash-report">
 
-      {/* HEADER */}
-
       <header className="hash-header">
         <div>
           <div className="hash-kicker">
@@ -274,8 +367,6 @@ export default function HashReport({
         </div>
       </header>
 
-      {/* INTELLIGENCE */}
-
       <section className="hash-intelligence">
         <div className="section-label">
           MARKET INTELLIGENCE
@@ -292,8 +383,6 @@ export default function HashReport({
           THE GRAPH · POOL RADAR
         </div>
       </section>
-
-      {/* SNAPSHOT */}
 
       <section className="hash-section">
 
@@ -400,18 +489,22 @@ export default function HashReport({
         </div>
       </section>
 
-      {/* EXECUTIVE SUMMARY */}
-
       <section className="hash-section">
 
         <div className="section-heading">
-          <span>01 — EXECUTIVE SUMMARY</span>
-          <small>NEO™ CORE ENGINE</small>
+          <span>
+            01 — EXECUTIVE SUMMARY
+          </span>
+
+          <small>
+            NEO™ CORE ENGINE
+          </small>
         </div>
 
         <div className="executive-grid">
 
           <div className="executive-main">
+
             <p>
               O HASH REPORT 3.0 consolida os
               principais sinais de mercado do
@@ -426,12 +519,14 @@ export default function HashReport({
               para construir uma leitura
               operacional do mercado.
             </p>
+
           </div>
 
           <div className="executive-status">
 
             <div>
               <span>NEO™ STATUS</span>
+
               <strong>
                 MONITORAMENTO ATIVO
               </strong>
@@ -439,12 +534,18 @@ export default function HashReport({
 
             <div>
               <span>RISK MODE</span>
-              <strong>{riskMode}</strong>
+
+              <strong>
+                {riskMode}
+              </strong>
             </div>
 
             <div>
               <span>POOLS</span>
-              <strong>{pools.length}</strong>
+
+              <strong>
+                {pools.length}
+              </strong>
             </div>
 
           </div>
@@ -452,20 +553,25 @@ export default function HashReport({
         </div>
       </section>
 
-      {/* MARKET STRUCTURE */}
-
       <section className="hash-section">
 
         <div className="section-heading">
-          <span>02 — MARKET STRUCTURE</span>
-          <small>MACRO SIGNALS</small>
+          <span>
+            02 — MARKET STRUCTURE
+          </span>
+
+          <small>
+            MACRO SIGNALS
+          </small>
         </div>
 
         <div className="structure-grid">
 
           <div className="signal-card">
             <span>FEAR &amp; GREED</span>
+
             <strong>—</strong>
+
             <small>
               Fonte externa aguardando integração.
             </small>
@@ -473,7 +579,9 @@ export default function HashReport({
 
           <div className="signal-card">
             <span>BTC DOMINANCE</span>
+
             <strong>—</strong>
+
             <small>
               Fonte externa aguardando integração.
             </small>
@@ -481,7 +589,9 @@ export default function HashReport({
 
           <div className="signal-card">
             <span>STABLECOINS</span>
+
             <strong>—</strong>
+
             <small>
               Fonte externa aguardando integração.
             </small>
@@ -489,7 +599,9 @@ export default function HashReport({
 
           <div className="signal-card">
             <span>ALTCOIN INDEX</span>
+
             <strong>—</strong>
+
             <small>
               Fonte externa aguardando integração.
             </small>
@@ -498,19 +610,23 @@ export default function HashReport({
         </div>
       </section>
 
-      {/* LIQUIDITY */}
-
       <section className="hash-section">
 
         <div className="section-heading">
-          <span>03 — LIQUIDITY INTELLIGENCE</span>
-          <small>POOL RADAR</small>
+          <span>
+            03 — LIQUIDITY INTELLIGENCE
+          </span>
+
+          <small>
+            POOL RADAR
+          </small>
         </div>
 
         <div className="liquidity-summary">
 
           <div>
             <span>TOTAL TVL</span>
+
             <strong>
               {compactMoney(totalTvl)}
             </strong>
@@ -518,6 +634,7 @@ export default function HashReport({
 
           <div>
             <span>VOLUME MONITORADO</span>
+
             <strong>
               {compactMoney(totalVolume)}
             </strong>
@@ -525,6 +642,7 @@ export default function HashReport({
 
           <div>
             <span>POOLS COM TVL</span>
+
             <strong>
               {validPools.length}
             </strong>
@@ -577,9 +695,8 @@ export default function HashReport({
                   <span className="cyan">
                     {poolRatio(pool) == null
                       ? "—"
-                      : poolRatio(
-                          pool
-                        )!.toFixed(2) + "x"}
+                      : poolRatio(pool)!.toFixed(2) +
+                        "x"}
                   </span>
                 </div>
               )
@@ -595,13 +712,16 @@ export default function HashReport({
 
       </section>
 
-      {/* TOP SIGNAL */}
-
       <section className="hash-section">
 
         <div className="section-heading">
-          <span>04 — TOP LIQUIDITY SIGNAL</span>
-          <small>NEO™ SIGNAL ENGINE</small>
+          <span>
+            04 — TOP LIQUIDITY SIGNAL
+          </span>
+
+          <small>
+            NEO™ SIGNAL ENGINE
+          </small>
         </div>
 
         {topVolumePool ? (
@@ -609,6 +729,7 @@ export default function HashReport({
 
             <div>
               <span>POOL</span>
+
               <strong>
                 {poolName(topVolumePool)}
               </strong>
@@ -616,6 +737,7 @@ export default function HashReport({
 
             <div>
               <span>TVL</span>
+
               <strong>
                 {compactMoney(
                   poolTvl(topVolumePool)
@@ -625,6 +747,7 @@ export default function HashReport({
 
             <div>
               <span>VOLUME</span>
+
               <strong>
                 {compactMoney(
                   poolVolume(topVolumePool)
@@ -634,10 +757,9 @@ export default function HashReport({
 
             <div>
               <span>VOL / TVL</span>
+
               <strong>
-                {poolRatio(
-                  topVolumePool
-                ) == null
+                {poolRatio(topVolumePool) == null
                   ? "—"
                   : poolRatio(
                       topVolumePool
@@ -654,19 +776,22 @@ export default function HashReport({
 
       </section>
 
-      {/* TECHNICAL */}
-
       <section className="hash-section">
 
         <div className="section-heading">
-          <span>05 — TECHNICAL ANALYSIS</span>
-          <small>MARKET 24H</small>
+          <span>
+            05 — TECHNICAL ANALYSIS
+          </span>
+
+          <small>
+            MARKET 24H
+          </small>
         </div>
 
         <div className="technical-grid">
 
-          {[btc, eth, sol]
-            .map((coin) => {
+          {[btc, eth, sol].map(
+            (coin) => {
               if (!coin) return null;
 
               return (
@@ -679,9 +804,7 @@ export default function HashReport({
                   </div>
 
                   <strong>
-                    {money(
-                      coin.priceUsd
-                    )}
+                    {money(coin.priceUsd)}
                   </strong>
 
                   <div
@@ -700,6 +823,7 @@ export default function HashReport({
 
                   <div className="technical-line">
                     <span>1H</span>
+
                     <b>
                       {percent(
                         coin.change1h
@@ -709,6 +833,7 @@ export default function HashReport({
 
                   <div className="technical-line">
                     <span>7D</span>
+
                     <b>
                       {percent(
                         coin.change7d
@@ -717,7 +842,10 @@ export default function HashReport({
                   </div>
 
                   <div className="technical-line">
-                    <span>MARKET CAP</span>
+                    <span>
+                      MARKET CAP
+                    </span>
+
                     <b>
                       {compactMoney(
                         coin.marketCapUsd
@@ -727,6 +855,7 @@ export default function HashReport({
 
                   <div className="technical-line">
                     <span>VOLUME</span>
+
                     <b>
                       {compactMoney(
                         coin.volume24hUsd
@@ -736,25 +865,31 @@ export default function HashReport({
 
                 </div>
               );
-            })}
+            }
+          )}
 
         </div>
       </section>
 
-      {/* ETF / MACRO */}
-
       <section className="hash-section">
 
         <div className="section-heading">
-          <span>06 — MACRO FLOW</span>
-          <small>EXTERNAL SOURCES</small>
+          <span>
+            06 — MACRO FLOW
+          </span>
+
+          <small>
+            EXTERNAL SOURCES
+          </small>
         </div>
 
         <div className="macro-grid">
 
           <div className="macro-card">
             <span>BTC ETF FLOW</span>
+
             <strong>—</strong>
+
             <small>
               CoinGlass / ETF source
               aguardando integração.
@@ -763,7 +898,9 @@ export default function HashReport({
 
           <div className="macro-card">
             <span>ETH ETF FLOW</span>
+
             <strong>—</strong>
+
             <small>
               CoinGlass / ETF source
               aguardando integração.
@@ -772,7 +909,9 @@ export default function HashReport({
 
           <div className="macro-card">
             <span>SOL ETF FLOW</span>
+
             <strong>—</strong>
+
             <small>
               Fonte externa aguardando integração.
             </small>
@@ -780,7 +919,9 @@ export default function HashReport({
 
           <div className="macro-card">
             <span>STABLECOIN FLOW</span>
+
             <strong>—</strong>
+
             <small>
               DeFiLlama / Artemis
               aguardando integração.
@@ -790,13 +931,16 @@ export default function HashReport({
         </div>
       </section>
 
-      {/* LIQUIDATION */}
-
       <section className="hash-section">
 
         <div className="section-heading">
-          <span>07 — LIQUIDATION MAP</span>
-          <small>BTC / 1D</small>
+          <span>
+            07 — LIQUIDATION MAP
+          </span>
+
+          <small>
+            BTC / 1D
+          </small>
         </div>
 
         <div className="liquidation-panel">
@@ -815,10 +959,9 @@ export default function HashReport({
 
             <div className="liq-current">
               BTC
+
               <strong>
-                {money(
-                  btc?.priceUsd
-                )}
+                {money(btc?.priceUsd)}
               </strong>
             </div>
 
@@ -837,20 +980,25 @@ export default function HashReport({
         </div>
       </section>
 
-      {/* LP SCENARIOS */}
-
       <section className="hash-section">
 
         <div className="section-heading">
-          <span>08 — LP RANGE SCENARIOS</span>
-          <small>NEO™ LIQUIDITY ENGINE</small>
+          <span>
+            08 — LP RANGE SCENARIOS
+          </span>
+
+          <small>
+            NEO™ LIQUIDITY ENGINE
+          </small>
         </div>
 
         <div className="scenario-grid">
 
           <div className="scenario-card">
             <span>CONSERVADOR</span>
+
             <strong>WIDE</strong>
+
             <p>
               Maior durabilidade de range e menor
               necessidade de gestão.
@@ -859,7 +1007,9 @@ export default function HashReport({
 
           <div className="scenario-card active">
             <span>BALANCED</span>
+
             <strong>MEDIUM</strong>
+
             <p>
               Equilíbrio entre eficiência de
               capital e durabilidade.
@@ -868,7 +1018,9 @@ export default function HashReport({
 
           <div className="scenario-card danger">
             <span>CONCENTRATED</span>
+
             <strong>HIGH RISK</strong>
+
             <p>
               Maior eficiência potencial, porém
               exige gestão frequente.
@@ -894,13 +1046,16 @@ export default function HashReport({
 
       </section>
 
-      {/* RAINBOW */}
-
       <section className="hash-section">
 
         <div className="section-heading">
-          <span>09 — RAINBOW CONTEXT</span>
-          <small>BTC LONG TERM</small>
+          <span>
+            09 — RAINBOW CONTEXT
+          </span>
+
+          <small>
+            BTC LONG TERM
+          </small>
         </div>
 
         <div className="rainbow-panel">
@@ -926,8 +1081,6 @@ export default function HashReport({
         </div>
 
       </section>
-
-      {/* FOOTER */}
 
       <footer className="hash-footer">
 
