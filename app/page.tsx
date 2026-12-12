@@ -25,6 +25,31 @@ type ApiResponse = {
   coins: Coin[];
 };
 
+type RobinhoodAsset = {
+  symbol: string | null;
+  name: string | null;
+  status: string | null;
+  contractAddress: string | null;
+  chainId: number | null;
+  network: string | null;
+  decimals: number | null;
+  isin: string | null;
+  multiplier: string | null;
+  logoUrl: string | null;
+};
+
+type RobinhoodResponse = {
+  source: string;
+  status: string;
+  network: string;
+  chainId: number;
+  page: number;
+  limit: number;
+  totalAssets: number;
+  totalPages: number;
+  assets: RobinhoodAsset[];
+};
+
 const tabs = [
   "Pools",
   "Hash Report",
@@ -81,6 +106,8 @@ function Change({ value }: { value: number | null }) {
 
 export default function Home() {
   const [activeTab, setActiveTab] = useState("Cotações");
+
+  // COINGECKO
   const [coins, setCoins] = useState<Coin[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -88,6 +115,17 @@ export default function Home() {
   const [page, setPage] = useState(1);
   const [hasNext, setHasNext] = useState(false);
   const [updatedAt, setUpdatedAt] = useState("");
+
+  // ROBINHOOD
+  const [robinhoodAssets, setRobinhoodAssets] = useState<
+    RobinhoodAsset[]
+  >([]);
+  const [robinhoodLoading, setRobinhoodLoading] = useState(false);
+  const [robinhoodError, setRobinhoodError] = useState("");
+  const [robinhoodPage, setRobinhoodPage] = useState(1);
+  const [robinhoodTotalPages, setRobinhoodTotalPages] = useState(1);
+  const [robinhoodTotalAssets, setRobinhoodTotalAssets] = useState(0);
+  const [robinhoodSearch, setRobinhoodSearch] = useState("");
 
   async function loadCoins(currentPage = page) {
     try {
@@ -115,9 +153,46 @@ export default function Home() {
     }
   }
 
+  async function loadRobinhood(currentPage = robinhoodPage) {
+    try {
+      setRobinhoodLoading(true);
+      setRobinhoodError("");
+
+      const response = await fetch(
+        `/api/robinhood?page=${currentPage}&limit=10`,
+        {
+          cache: "no-store",
+        }
+      );
+
+      if (!response.ok) {
+        throw new Error("Erro ao carregar Robinhood");
+      }
+
+      const data: RobinhoodResponse = await response.json();
+
+      setRobinhoodAssets(data.assets || []);
+      setRobinhoodTotalPages(data.totalPages || 1);
+      setRobinhoodTotalAssets(data.totalAssets || 0);
+    } catch (err) {
+      console.error(err);
+      setRobinhoodError(
+        "Não foi possível carregar os ativos da Robinhood."
+      );
+    } finally {
+      setRobinhoodLoading(false);
+    }
+  }
+
   useEffect(() => {
     loadCoins(page);
   }, [page]);
+
+  useEffect(() => {
+    if (activeTab === "DEX Intelligence") {
+      loadRobinhood(robinhoodPage);
+    }
+  }, [activeTab, robinhoodPage]);
 
   const filteredCoins = useMemo(() => {
     const term = search.trim().toLowerCase();
@@ -130,6 +205,19 @@ export default function Home() {
         coin.symbol.toLowerCase().includes(term)
     );
   }, [coins, search]);
+
+  const filteredRobinhoodAssets = useMemo(() => {
+    const term = robinhoodSearch.trim().toLowerCase();
+
+    if (!term) return robinhoodAssets;
+
+    return robinhoodAssets.filter(
+      (asset) =>
+        asset.name?.toLowerCase().includes(term) ||
+        asset.symbol?.toLowerCase().includes(term) ||
+        asset.isin?.toLowerCase().includes(term)
+    );
+  }, [robinhoodAssets, robinhoodSearch]);
 
   return (
     <main className="min-h-screen bg-[#05070b] text-white">
@@ -156,7 +244,15 @@ export default function Home() {
             </div>
 
             <button
-              onClick={() => loadCoins(page)}
+              onClick={() => {
+                if (activeTab === "Cotações") {
+                  loadCoins(page);
+                }
+
+                if (activeTab === "DEX Intelligence") {
+                  loadRobinhood(robinhoodPage);
+                }
+              }}
               className="rounded border border-cyan-400/30 px-4 py-2 text-xs font-bold tracking-wider text-cyan-300 transition hover:bg-cyan-400/10"
             >
               ↻ ATUALIZAR
@@ -251,8 +347,12 @@ export default function Home() {
                         <th className="px-4 py-4">Rank</th>
                         <th className="px-4 py-4">Moeda</th>
                         <th className="px-4 py-4 text-right">Preço</th>
-                        <th className="px-4 py-4 text-right">Market Cap</th>
-                        <th className="px-4 py-4 text-right">Volume 24H</th>
+                        <th className="px-4 py-4 text-right">
+                          Market Cap
+                        </th>
+                        <th className="px-4 py-4 text-right">
+                          Volume 24H
+                        </th>
                         <th className="px-4 py-4 text-right">1H</th>
                         <th className="px-4 py-4 text-right">24H</th>
                         <th className="px-4 py-4 text-right">7D</th>
@@ -356,23 +456,219 @@ export default function Home() {
           </section>
         )}
 
-        {/* OUTRAS ABAS */}
-        {activeTab !== "Cotações" && (
-          <section className="rounded-lg border border-cyan-400/15 bg-[#080b11] p-10 text-center">
-            <div className="text-xs tracking-[0.3em] text-cyan-400">
-              {activeTab.toUpperCase()}
+        {/* DEX INTELLIGENCE */}
+        {activeTab === "DEX Intelligence" && (
+          <section>
+            <div className="mb-5 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+              <div>
+                <div className="text-xs tracking-[0.25em] text-cyan-400">
+                  TOKENIZED ASSETS
+                </div>
+
+                <h2 className="mt-1 text-2xl font-bold">
+                  Robinhood Chain
+                </h2>
+
+                <p className="mt-1 text-sm text-slate-500">
+                  Ativos tokenizados disponíveis na Robinhood Chain.
+                </p>
+              </div>
+
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <input
+                  value={robinhoodSearch}
+                  onChange={(e) => setRobinhoodSearch(e.target.value)}
+                  placeholder="Buscar ativo..."
+                  className="w-full rounded border border-cyan-400/20 bg-black/40 px-4 py-2 text-sm text-white outline-none placeholder:text-slate-600 focus:border-cyan-400/60 sm:w-64"
+                />
+
+                <div className="rounded border border-white/10 bg-white/[0.02] px-4 py-2 text-xs text-slate-400">
+                  {robinhoodTotalAssets} ativos
+                </div>
+              </div>
             </div>
 
-            <h2 className="mt-3 text-2xl font-bold">
-              Módulo em construção
-            </h2>
+            {/* ROBINHOOD STATUS */}
+            <div className="mb-4 flex flex-wrap items-center gap-4 text-xs text-slate-500">
+              <span>
+                Fonte:{" "}
+                <strong className="text-cyan-400">Robinhood</strong>
+              </span>
 
-            <p className="mx-auto mt-3 max-w-xl text-sm text-slate-500">
-              Este módulo será conectado às fontes de dados reais do
-              DeFi.Punks nas próximas etapas.
-            </p>
+              <span>
+                Rede:{" "}
+                <strong className="text-white">Robinhood Chain</strong>
+              </span>
+
+              <span>
+                Chain ID:{" "}
+                <strong className="text-white">4663</strong>
+              </span>
+
+              <span>
+                Página{" "}
+                <strong className="text-cyan-400">
+                  {robinhoodPage}
+                </strong>{" "}
+                de {robinhoodTotalPages}
+              </span>
+            </div>
+
+            {robinhoodLoading && (
+              <div className="rounded border border-cyan-400/20 bg-cyan-400/5 p-8 text-center text-sm text-cyan-300">
+                CARREGANDO ATIVOS DA ROBINHOOD...
+              </div>
+            )}
+
+            {robinhoodError && (
+              <div className="rounded border border-red-400/30 bg-red-400/5 p-6 text-center text-sm text-red-300">
+                {robinhoodError}
+              </div>
+            )}
+
+            {!robinhoodLoading && !robinhoodError && (
+              <div className="overflow-hidden rounded-lg border border-cyan-400/15 bg-[#080b11]">
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[1000px] border-collapse text-sm">
+                    <thead>
+                      <tr className="border-b border-white/10 bg-white/[0.025] text-left text-[10px] uppercase tracking-[0.18em] text-slate-500">
+                        <th className="px-4 py-4">Ativo</th>
+                        <th className="px-4 py-4">Nome</th>
+                        <th className="px-4 py-4">Status</th>
+                        <th className="px-4 py-4">Contrato</th>
+                        <th className="px-4 py-4">ISIN</th>
+                        <th className="px-4 py-4 text-right">
+                          Decimais
+                        </th>
+                      </tr>
+                    </thead>
+
+                    <tbody>
+                      {filteredRobinhoodAssets.map((asset, index) => (
+                        <tr
+                          key={`${asset.contractAddress}-${index}`}
+                          className="border-b border-white/[0.06] transition hover:bg-cyan-400/[0.035]"
+                        >
+                          <td className="px-4 py-4">
+                            <div className="flex items-center gap-3">
+                              {asset.logoUrl ? (
+                                <img
+                                  src={asset.logoUrl}
+                                  alt={asset.symbol ?? ""}
+                                  className="h-8 w-8 rounded-full"
+                                />
+                              ) : (
+                                <div className="h-8 w-8 rounded-full border border-white/10" />
+                              )}
+
+                              <div>
+                                <div className="font-bold text-cyan-300">
+                                  {asset.symbol ?? "—"}
+                                </div>
+
+                                <div className="text-[10px] text-slate-600">
+                                  Robinhood Token
+                                </div>
+                              </div>
+                            </div>
+                          </td>
+
+                          <td className="px-4 py-4 font-semibold text-white">
+                            {asset.name ?? "—"}
+                          </td>
+
+                          <td className="px-4 py-4">
+                            <span className="rounded border border-emerald-400/20 bg-emerald-400/5 px-2 py-1 text-[10px] font-bold text-emerald-400">
+                              ATIVO
+                            </span>
+                          </td>
+
+                          <td className="px-4 py-4 font-mono text-xs text-slate-400">
+                            {asset.contractAddress
+                              ? `${asset.contractAddress.slice(
+                                  0,
+                                  8
+                                )}...${asset.contractAddress.slice(-6)}`
+                              : "—"}
+                          </td>
+
+                          <td className="px-4 py-4 font-mono text-xs text-slate-400">
+                            {asset.isin ?? "—"}
+                          </td>
+
+                          <td className="px-4 py-4 text-right font-mono text-slate-300">
+                            {asset.decimals ?? "—"}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                {filteredRobinhoodAssets.length === 0 && (
+                  <div className="p-10 text-center text-sm text-slate-500">
+                    Nenhum ativo encontrado.
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* PAGINAÇÃO ROBINHOOD */}
+            <div className="mt-5 flex items-center justify-between">
+              <button
+                disabled={robinhoodPage === 1 || robinhoodLoading}
+                onClick={() =>
+                  setRobinhoodPage((current) =>
+                    Math.max(1, current - 1)
+                  )
+                }
+                className="rounded border border-white/10 px-4 py-2 text-xs font-bold text-slate-400 transition hover:bg-white/5 disabled:cursor-not-allowed disabled:opacity-30"
+              >
+                ← ANTERIOR
+              </button>
+
+              <div className="text-xs text-slate-500">
+                Página{" "}
+                <span className="font-bold text-cyan-400">
+                  {robinhoodPage}
+                </span>{" "}
+                / {robinhoodTotalPages}
+              </div>
+
+              <button
+                disabled={
+                  robinhoodPage >= robinhoodTotalPages ||
+                  robinhoodLoading
+                }
+                onClick={() =>
+                  setRobinhoodPage((current) => current + 1)
+                }
+                className="rounded border border-cyan-400/20 px-4 py-2 text-xs font-bold text-cyan-400 transition hover:bg-cyan-400/5 disabled:cursor-not-allowed disabled:opacity-30"
+              >
+                PRÓXIMA →
+              </button>
+            </div>
           </section>
         )}
+
+        {/* OUTRAS ABAS */}
+        {activeTab !== "Cotações" &&
+          activeTab !== "DEX Intelligence" && (
+            <section className="rounded-lg border border-cyan-400/15 bg-[#080b11] p-10 text-center">
+              <div className="text-xs tracking-[0.3em] text-cyan-400">
+                {activeTab.toUpperCase()}
+              </div>
+
+              <h2 className="mt-3 text-2xl font-bold">
+                Módulo em construção
+              </h2>
+
+              <p className="mx-auto mt-3 max-w-xl text-sm text-slate-500">
+                Este módulo será conectado às fontes de dados reais do
+                DeFi.Punks nas próximas etapas.
+              </p>
+            </section>
+          )}
       </div>
     </main>
   );
