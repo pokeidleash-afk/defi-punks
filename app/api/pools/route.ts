@@ -15,7 +15,7 @@ export async function GET() {
     }
 
     const response = await fetch(
-      "https://trade-api.gateway.uniswap.org/v1/tokens?sort=tvl&limit=100",
+      "https://trade-api.gateway.uniswap.org/v1/supported_chains",
       {
         method: "GET",
         headers: {
@@ -23,7 +23,7 @@ export async function GET() {
           "x-api-key": apiKey,
         },
         next: {
-          revalidate: 60,
+          revalidate: 300,
         },
       }
     );
@@ -45,18 +45,16 @@ export async function GET() {
     return NextResponse.json({
       source: "Uniswap",
       status: "online",
-      sort: "tvl",
-      limit: 100,
-      tokens: data.tokens ?? [],
       requestId: data.requestId ?? null,
+      chains: data.chains ?? [],
     });
   } catch (error) {
-    console.error("Uniswap API error:", error);
+    console.error("Uniswap supported chains error:", error);
 
     return NextResponse.json(
       {
         source: "Uniswap",
-        error: "Não foi possível consultar a API da Uniswap.",
+        error: "Não foi possível consultar as redes da Uniswap.",
       },
       { status: 500 }
     );
