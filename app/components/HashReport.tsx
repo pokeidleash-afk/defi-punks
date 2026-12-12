@@ -1,4 +1,3 @@
-```tsx
 "use client";
 
 type HashReportProps = {
@@ -335,4 +334,3 @@ export default function HashReport({
     </section>
   );
 }
-```
