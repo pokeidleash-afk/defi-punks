@@ -46,6 +46,25 @@ type Pool = {
   [key: string]: unknown;
 };
 
+type Xstock = {
+  rank: number;
+  id: string | null;
+  name: string | null;
+  symbol: string | null;
+  image?: string | null;
+  priceUsd: number | null;
+  marketCapUsd: number | null;
+  fdvUsd: number | null;
+  volume24hUsd: number | null;
+  change1h: number | null;
+  change24h: number | null;
+  change7d: number | null;
+  change30d: number | null;
+  circulatingSupply: number | null;
+  totalSupply: number | null;
+  lastUpdated: string | null;
+};
+
 type Tab =
   | "pools"
   | "hash"
@@ -57,13 +76,22 @@ export default function Home() {
   const [activeTab, setActiveTab] =
     useState<Tab>("pools");
 
-  const [coins, setCoins] = useState<Coin[]>([]);
-  const [pools, setPools] = useState<Pool[]>([]);
+  const [coins, setCoins] =
+    useState<Coin[]>([]);
+
+  const [pools, setPools] =
+    useState<Pool[]>([]);
+
+  const [xstocks, setXstocks] =
+    useState<Xstock[]>([]);
 
   const [loadingCoins, setLoadingCoins] =
     useState(false);
 
   const [loadingPools, setLoadingPools] =
+    useState(false);
+
+  const [loadingXstocks, setLoadingXstocks] =
     useState(false);
 
   const [errorCoins, setErrorCoins] =
@@ -72,7 +100,13 @@ export default function Home() {
   const [errorPools, setErrorPools] =
     useState("");
 
+  const [errorXstocks, setErrorXstocks] =
+    useState("");
+
   const [search, setSearch] =
+    useState("");
+
+  const [xstockSearch, setXstockSearch] =
     useState("");
 
   const [page, setPage] =
@@ -148,53 +182,34 @@ export default function Home() {
 
       let rawPools: any[] = [];
 
-      /*
-       * FORMATO DIRETO
-       */
       if (Array.isArray(data)) {
         rawPools = data;
-      }
-
-      /*
-       * FORMATO:
-       * { pools: [...] }
-       */
-      else if (
+      } else if (
         Array.isArray(data?.pools)
       ) {
         rawPools = data.pools;
-      }
-
-      /*
-       * FORMATO REAL DA API ATUAL:
-       *
-       * {
-       *   networks: [
-       *     {
-       *       network: "Ethereum",
-       *       pools: [...]
-       *     }
-       *   ]
-       * }
-       *
-       * Aqui juntamos todas as redes
-       * que tiverem pools disponíveis.
-       */
-      else if (
+      } else if (
+        Array.isArray(data?.data?.pools)
+      ) {
+        rawPools = data.data.pools;
+      } else if (
+        Array.isArray(data?.result?.pools)
+      ) {
+        rawPools = data.result.pools;
+      } else if (
         Array.isArray(data?.networks)
       ) {
         rawPools =
           data.networks.flatMap(
             (network: any) =>
-              Array.isArray(
-                network?.pools
-              )
+              Array.isArray(network?.pools)
                 ? network.pools.map(
                     (pool: any) => ({
                       ...pool,
                       network:
                         pool?.network ??
-                        network?.network,
+                        network?.network ??
+                        "Ethereum",
                       chainId:
                         pool?.chainId ??
                         network?.chainId,
@@ -202,27 +217,6 @@ export default function Home() {
                   )
                 : []
           );
-      }
-
-      /*
-       * Outros formatos possíveis
-       */
-      else if (
-        Array.isArray(
-          data?.data?.pools
-        )
-      ) {
-        rawPools =
-          data.data.pools;
-      }
-
-      else if (
-        Array.isArray(
-          data?.result?.pools
-        )
-      ) {
-        rawPools =
-          data.result.pools;
       }
 
       const normalizedPools: Pool[] =
@@ -256,7 +250,7 @@ export default function Home() {
               pool?.liquidityUsd ??
               null;
 
-            const volume24h =
+            const volume =
               pool?.volume24h ??
               pool?.volume24hUSD ??
               pool?.volume24hUsd ??
@@ -268,40 +262,33 @@ export default function Home() {
               id:
                 pool?.id ??
                 pool?.address ??
-                pool?.poolAddress ??
-                undefined,
+                pool?.poolAddress,
 
               name:
                 pool?.name ??
-                pair ??
-                undefined,
+                pair,
 
               pair,
 
               symbol:
-                pool?.symbol ??
-                undefined,
+                pool?.symbol,
 
               token0: {
                 symbol:
                   token0?.symbol ??
-                  token0?.ticker ??
-                  undefined,
+                  token0?.ticker,
 
                 name:
-                  token0?.name ??
-                  undefined,
+                  token0?.name,
               },
 
               token1: {
                 symbol:
                   token1?.symbol ??
-                  token1?.ticker ??
-                  undefined,
+                  token1?.ticker,
 
                 name:
-                  token1?.name ??
-                  undefined,
+                  token1?.name,
               },
 
               dex:
@@ -318,8 +305,7 @@ export default function Home() {
 
               feeTier:
                 pool?.feeTier ??
-                pool?.fee ??
-                undefined,
+                pool?.fee,
 
               totalValueLockedUSD:
                 tvl,
@@ -328,9 +314,10 @@ export default function Home() {
 
               volumeUSD:
                 pool?.volumeUSD ??
-                volume24h,
+                volume,
 
-              volume24h,
+              volume24h:
+                volume,
             };
           }
         );
@@ -340,9 +327,7 @@ export default function Home() {
         normalizedPools.length
       );
 
-      setPools(
-        normalizedPools
-      );
+      setPools(normalizedPools);
     } catch (error) {
       console.error(
         "Erro ao carregar pools:",
@@ -359,9 +344,50 @@ export default function Home() {
     }
   }
 
+  async function loadXstocks() {
+    try {
+      setLoadingXstocks(true);
+      setErrorXstocks("");
+
+      const response = await fetch(
+        "/api/xstocks?page=1&perPage=250",
+        {
+          cache: "no-store",
+        }
+      );
+
+      if (!response.ok) {
+        throw new Error(
+          "Erro ao carregar xStocks."
+        );
+      }
+
+      const data =
+        await response.json();
+
+      const assets =
+        Array.isArray(data?.assets)
+          ? data.assets
+          : [];
+
+      setXstocks(assets);
+    } catch (error) {
+      console.error(error);
+
+      setErrorXstocks(
+        "Não foi possível carregar os xStocks."
+      );
+
+      setXstocks([]);
+    } finally {
+      setLoadingXstocks(false);
+    }
+  }
+
   useEffect(() => {
     loadCoins();
     loadPools();
+    loadXstocks();
   }, []);
 
   function generateHashReport() {
@@ -387,6 +413,24 @@ export default function Home() {
       return text.includes(
         search.toLowerCase()
       );
+    });
+
+  const filteredXstocks =
+    xstocks.filter((asset) => {
+      const text =
+        (
+          asset.name ?? ""
+        ) +
+        " " +
+        (
+          asset.symbol ?? ""
+        );
+
+      return text
+        .toLowerCase()
+        .includes(
+          xstockSearch.toLowerCase()
+        );
     });
 
   const perPage = 25;
@@ -435,11 +479,15 @@ export default function Home() {
   }
 
   function formatCompactMoney(
-    value: number | null
+    value:
+      | number
+      | string
+      | null
+      | undefined
   ) {
     if (
       value == null ||
-      Number.isNaN(value)
+      Number.isNaN(Number(value))
     ) {
       return "—";
     }
@@ -452,7 +500,7 @@ export default function Home() {
         notation: "compact",
         maximumFractionDigits: 2,
       }
-    ).format(value);
+    ).format(Number(value));
   }
 
   function formatPercent(
@@ -576,6 +624,15 @@ export default function Home() {
             Uniswap V3 · The Graph
           </div>
 
+          <div className="hash-actions">
+            <button
+              className="primary-button"
+              onClick={loadPools}
+            >
+              ATUALIZAR POOLS
+            </button>
+          </div>
+
           {loadingPools ? (
             <div className="empty-state">
               CARREGANDO POOLS...
@@ -619,12 +676,7 @@ export default function Home() {
 
                       <div className="pool-card-value">
                         {formatCompactMoney(
-                          typeof pool.tvl ===
-                            "number"
-                            ? pool.tvl
-                            : Number(
-                                pool.tvl
-                              )
+                          pool.tvl
                         )}
                       </div>
 
@@ -683,9 +735,118 @@ export default function Home() {
             TOKENIZED STOCKS · RWA MARKET
           </div>
 
-          <div className="empty-state">
-            MÓDULO XSTOCKS EM CONSTRUÇÃO.
+          <div className="crypto-toolbar">
+
+            <input
+              value={xstockSearch}
+              onChange={(event) =>
+                setXstockSearch(
+                  event.target.value
+                )
+              }
+              placeholder="Buscar xStock..."
+            />
+
+            <button
+              onClick={
+                loadXstocks
+              }
+            >
+              ATUALIZAR
+            </button>
+
           </div>
+
+          {loadingXstocks ? (
+            <div className="empty-state">
+              CARREGANDO XSTOCKS...
+            </div>
+          ) : errorXstocks ? (
+            <div className="empty-state">
+              {errorXstocks}
+            </div>
+          ) : (
+            <div className="crypto-table">
+
+              <div className="crypto-row crypto-head">
+                <span>RANK</span>
+                <span>ATIVO</span>
+                <span>PREÇO</span>
+                <span>1H</span>
+                <span>24H</span>
+                <span>7D</span>
+                <span>MARKET CAP</span>
+                <span>VOLUME</span>
+              </div>
+
+              {filteredXstocks.map(
+                (asset) => (
+                  <div
+                    className="crypto-row"
+                    key={
+                      asset.id ??
+                      asset.symbol ??
+                      asset.rank
+                    }
+                  >
+
+                    <span>
+                      #{asset.rank}
+                    </span>
+
+                    <span>
+                      <b>
+                        {asset.name ??
+                          "—"}
+                      </b>{" "}
+                      <small>
+                        {asset.symbol ??
+                          "—"}
+                      </small>
+                    </span>
+
+                    <span>
+                      {formatMoney(
+                        asset.priceUsd
+                      )}
+                    </span>
+
+                    <span>
+                      {formatPercent(
+                        asset.change1h
+                      )}
+                    </span>
+
+                    <span>
+                      {formatPercent(
+                        asset.change24h
+                      )}
+                    </span>
+
+                    <span>
+                      {formatPercent(
+                        asset.change7d
+                      )}
+                    </span>
+
+                    <span>
+                      {formatCompactMoney(
+                        asset.marketCapUsd
+                      )}
+                    </span>
+
+                    <span>
+                      {formatCompactMoney(
+                        asset.volume24hUsd
+                      )}
+                    </span>
+
+                  </div>
+                )
+              )}
+
+            </div>
+          )}
 
         </section>
       )}
