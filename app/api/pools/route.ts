@@ -3,6 +3,9 @@ import { NextResponse } from "next/server";
 const SUBGRAPHS = {
   ethereum:
     "5zvR82QoaXYFyDEKLZ9t6v9adgnptxYpKpSbxtgVENFV",
+
+  arbitrum:
+    "3V7ZY6muhxaQL5qvntX1CFXJ32W7BxXZTGTwmpH5J4t3",
 };
 
 const NETWORKS = [
@@ -43,7 +46,12 @@ const NETWORKS = [
   },
 ];
 
-async function getEthereumPools(apiKey: string) {
+async function getPools(
+  apiKey: string,
+  network: string,
+  chainId: number,
+  subgraphId: string
+) {
   const query = `
     {
       pools(
@@ -75,7 +83,7 @@ async function getEthereumPools(apiKey: string) {
 
   const response = await fetch(
     "https://gateway.thegraph.com/api/subgraphs/id/" +
-      SUBGRAPHS.ethereum,
+      subgraphId,
     {
       method: "POST",
       headers: {
@@ -91,27 +99,27 @@ async function getEthereumPools(apiKey: string) {
 
   if (!response.ok || data?.errors) {
     return {
-      network: "Ethereum",
-      chainId: 1,
+      network,
+      chainId,
       status: "error",
       pools: [],
       errors: data?.errors ?? [
         {
-          message: "Erro ao consultar o subgraph da Ethereum.",
+          message: `Erro ao consultar o subgraph da ${network}.`,
         },
       ],
     };
   }
 
   return {
-    network: "Ethereum",
-    chainId: 1,
+    network,
+    chainId,
     status: "online",
     pools:
       data?.data?.pools?.map((pool: any) => ({
         id: pool.id,
-        network: "Ethereum",
-        chainId: 1,
+        network,
+        chainId,
         token0: pool.token0,
         token1: pool.token1,
         feeTier: pool.feeTier,
@@ -140,44 +148,57 @@ export async function GET() {
       );
     }
 
-    const ethereum = await getEthereumPools(apiKey);
+    const ethereum = await getPools(
+      apiKey,
+      "Ethereum",
+      1,
+      SUBGRAPHS.ethereum
+    );
+
+    const arbitrum = await getPools(
+      apiKey,
+      "Arbitrum",
+      42161,
+      SUBGRAPHS.arbitrum
+    );
 
     return NextResponse.json({
       source: "The Graph",
       protocol: "Uniswap V3",
       allowedNetworks: NETWORKS,
+
       networks: [
         ethereum,
-        {
-          network: "Arbitrum",
-          chainId: 42161,
-          status: "pending_subgraph",
-          pools: [],
-        },
+        arbitrum,
+
         {
           network: "Base",
           chainId: 8453,
           status: "pending_subgraph",
           pools: [],
         },
+
         {
           network: "Unichain",
           chainId: 130,
           status: "pending_subgraph",
           pools: [],
         },
+
         {
           network: "Arc",
           chainId: 5042,
           status: "pending_subgraph",
           pools: [],
         },
+
         {
           network: "Polygon",
           chainId: 137,
           status: "pending_subgraph",
           pools: [],
         },
+
         {
           network: "BNB Chain",
           chainId: 56,
