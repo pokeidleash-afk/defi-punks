@@ -19,38 +19,24 @@ export async function GET() {
 
     const query = `
       {
-        pools(
-          first: 10
-          orderBy: totalValueLockedUSD
-          orderDirection: desc
-        ) {
-          id
-          feeTier
-          liquidity
-          totalValueLockedUSD
-          token0 {
-            id
-            symbol
-            name
-          }
-          token1 {
-            id
-            symbol
-            name
+        __schema {
+          queryType {
+            fields {
+              name
+            }
           }
         }
       }
     `;
 
     const response = await fetch(
-      "https://gateway.thegraph.com/api/" +
-        apiKey +
-        "/subgraphs/id/" +
+      "https://gateway.thegraph.com/api/subgraphs/id/" +
         SUBGRAPH_ID,
       {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
+          Authorization: `Bearer ${apiKey}`,
         },
         body: JSON.stringify({
           query,
@@ -66,16 +52,19 @@ export async function GET() {
       protocol: "Uniswap V3",
       network: "Ethereum",
       status: response.ok ? "online" : "error",
-      pools: data?.data?.pools ?? [],
+      queryFields:
+        data?.data?.__schema?.queryType?.fields?.map(
+          (field: any) => field.name
+        ) ?? [],
       errors: data?.errors ?? null,
     });
   } catch (error) {
-    console.error("The Graph Uniswap error:", error);
+    console.error("The Graph schema error:", error);
 
     return NextResponse.json(
       {
         source: "The Graph",
-        error: "Não foi possível consultar as pools da Uniswap.",
+        error: "Não foi possível consultar o schema.",
       },
       { status: 500 }
     );
