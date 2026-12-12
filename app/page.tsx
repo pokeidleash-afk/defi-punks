@@ -361,7 +361,7 @@ export default function Home() {
               </h1>
 
               <p className="mt-2 text-xs tracking-[0.2em] text-zinc-500">
-                NEO™ ANALYST SYSTEM // DEFI INTELLIGENCE TERMINAL
+                NEO™ ANALYST SYSTEM // MARKET TERMINAL
               </p>
             </div>
 
@@ -422,6 +422,7 @@ export default function Home() {
                 <div className="text-xs tracking-widest text-zinc-500">
                   POOLS
                 </div>
+
                 <div className="mt-2 text-3xl font-black text-white">
                   {pools.length}
                 </div>
@@ -431,6 +432,7 @@ export default function Home() {
                 <div className="text-xs tracking-widest text-zinc-500">
                   MAIOR TVL
                 </div>
+
                 <div className="mt-2 text-3xl font-black text-emerald-400">
                   {compactMoney(
                     Math.max(
@@ -449,6 +451,7 @@ export default function Home() {
                 <div className="text-xs tracking-widest text-zinc-500">
                   STATUS
                 </div>
+
                 <div className="mt-2 text-xl font-black text-cyan-400">
                   LIVE
                 </div>
@@ -557,6 +560,8 @@ export default function Home() {
               </div>
             ) : (
               <HashReport
+                pools={pools}
+                coins={coins}
                 generatedAt={hashGeneratedAt}
               />
             )}
@@ -570,6 +575,7 @@ export default function Home() {
                 <div className="text-xs tracking-widest text-zinc-500">
                   XSTOCKS
                 </div>
+
                 <div className="mt-2 text-3xl font-black text-white">
                   {xstocks.length}
                 </div>
@@ -579,6 +585,7 @@ export default function Home() {
                 <div className="text-xs tracking-widest text-zinc-500">
                   MARKET CAP
                 </div>
+
                 <div className="mt-2 text-2xl font-black text-emerald-400">
                   {compactMoney(
                     xstocksMarketCap
@@ -590,6 +597,7 @@ export default function Home() {
                 <div className="text-xs tracking-widest text-zinc-500">
                   VOLUME 24H
                 </div>
+
                 <div className="mt-2 text-2xl font-black text-cyan-400">
                   {compactMoney(
                     xstocksVolume
@@ -601,6 +609,7 @@ export default function Home() {
                 <div className="text-xs tracking-widest text-zinc-500">
                   SOURCE
                 </div>
+
                 <div className="mt-2 text-xl font-black text-white">
                   COINGECKO
                 </div>
@@ -790,6 +799,7 @@ export default function Home() {
                 <div className="text-xs text-zinc-500">
                   ETHEREUM
                 </div>
+
                 <div className="mt-2 text-emerald-400">
                   EM BREVE
                 </div>
@@ -799,6 +809,7 @@ export default function Home() {
                 <div className="text-xs text-zinc-500">
                   SOLANA
                 </div>
+
                 <div className="mt-2 text-emerald-400">
                   EM BREVE
                 </div>
@@ -808,6 +819,7 @@ export default function Home() {
                 <div className="text-xs text-zinc-500">
                   MEMPOOL
                 </div>
+
                 <div className="mt-2 text-emerald-400">
                   EM BREVE
                 </div>
