@@ -15,15 +15,26 @@ export async function GET() {
     }
 
     const response = await fetch(
-      "https://trade-api.gateway.uniswap.org/v1/supported_chains",
+      "https://liquidity.api.uniswap.org/lp/pool_info",
       {
-        method: "GET",
+        method: "POST",
         headers: {
-          accept: "application/json",
+          "Content-Type": "application/json",
           "x-api-key": apiKey,
         },
+        body: JSON.stringify({
+          protocol: "V3",
+          poolParameters: {
+            tokenAddressA:
+              "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48",
+            tokenAddressB:
+              "0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2",
+            fee: 3000,
+          },
+          chainId: 1,
+        }),
         next: {
-          revalidate: 300,
+          revalidate: 60,
         },
       }
     );
@@ -34,7 +45,7 @@ export async function GET() {
       return NextResponse.json(
         {
           source: "Uniswap",
-          error: "Erro na API da Uniswap.",
+          error: "Erro ao consultar a pool.",
           status: response.status,
           details: data,
         },
@@ -45,16 +56,19 @@ export async function GET() {
     return NextResponse.json({
       source: "Uniswap",
       status: "online",
+      network: "Ethereum",
+      protocol: "V3",
+      pair: "USDC / WETH",
+      pool: data.pools ?? [],
       requestId: data.requestId ?? null,
-      chains: data.chains ?? [],
     });
   } catch (error) {
-    console.error("Uniswap supported chains error:", error);
+    console.error("Uniswap pool error:", error);
 
     return NextResponse.json(
       {
         source: "Uniswap",
-        error: "Não foi possível consultar as redes da Uniswap.",
+        error: "Não foi possível consultar a pool.",
       },
       { status: 500 }
     );
