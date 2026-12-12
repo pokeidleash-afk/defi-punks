@@ -79,12 +79,17 @@ function compactMoney(value: number | null | undefined) {
 function pct(value: number | null | undefined) {
   if (value == null || Number.isNaN(value)) return "—";
 
-  return `${value >= 0 ? "+" : ""}${value.toFixed(2)}%`;
+  const sign = value >= 0 ? "+" : "";
+
+  return sign + value.toFixed(2) + "%";
 }
 
 function pctClass(value: number | null | undefined) {
   if (value == null) return "text-zinc-400";
-  return value >= 0 ? "text-emerald-400" : "text-red-400";
+
+  return value >= 0
+    ? "text-emerald-400"
+    : "text-red-400";
 }
 
 function poolName(pool: Pool) {
@@ -92,10 +97,15 @@ function poolName(pool: Pool) {
   if (pool.name) return pool.name;
   if (pool.symbol) return pool.symbol;
 
-  const a = pool.token0?.symbol ?? pool.token0?.name;
-  const b = pool.token1?.symbol ?? pool.token1?.name;
+  const a =
+    pool.token0?.symbol ??
+    pool.token0?.name;
 
-  if (a && b) return `${a}/${b}`;
+  const b =
+    pool.token1?.symbol ??
+    pool.token1?.name;
+
+  if (a && b) return a + "/" + b;
 
   return "Pool";
 }
@@ -137,20 +147,28 @@ export default function Home() {
   >("pools");
 
   const [coins, setCoins] = useState<Coin[]>([]);
-  const [xstocks, setXstocks] = useState<Xstock[]>([]);
+  const [xstocks, setXstocks] =
+    useState<Xstock[]>([]);
   const [pools, setPools] = useState<Pool[]>([]);
 
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
+  const [loading, setLoading] =
+    useState(false);
+
+  const [error, setError] =
+    useState("");
 
   const [hashGeneratedAt, setHashGeneratedAt] =
     useState<string | undefined>();
 
-  const [searchCrypto, setSearchCrypto] = useState("");
+  const [searchCrypto, setSearchCrypto] =
+    useState("");
+
   const [searchXstocks, setSearchXstocks] =
     useState("");
 
-  const [cryptoPage, setCryptoPage] = useState(1);
+  const [cryptoPage, setCryptoPage] =
+    useState(1);
+
   const [xstocksPage, setXstocksPage] =
     useState(1);
 
@@ -159,15 +177,21 @@ export default function Home() {
 
   async function loadPools() {
     try {
-      const response = await fetch("/api/pools", {
-        cache: "no-store",
-      });
+      const response = await fetch(
+        "/api/pools",
+        {
+          cache: "no-store",
+        }
+      );
 
       if (!response.ok) {
-        throw new Error("Erro ao carregar pools.");
+        throw new Error(
+          "Erro ao carregar pools."
+        );
       }
 
-      const data = await response.json();
+      const data =
+        await response.json();
 
       setPools(
         Array.isArray(data?.pools)
@@ -194,7 +218,8 @@ export default function Home() {
         );
       }
 
-      const data = await response.json();
+      const data =
+        await response.json();
 
       setXstocks(
         Array.isArray(data?.assets)
@@ -221,7 +246,8 @@ export default function Home() {
         );
       }
 
-      const data = await response.json();
+      const data =
+        await response.json();
 
       setCoins(
         Array.isArray(data?.coins)
@@ -256,10 +282,13 @@ export default function Home() {
 
   function generateHashReport() {
     setHashGeneratedAt(
-      new Date().toLocaleString("pt-BR", {
-        dateStyle: "short",
-        timeStyle: "medium",
-      })
+      new Date().toLocaleString(
+        "pt-BR",
+        {
+          dateStyle: "short",
+          timeStyle: "medium",
+        }
+      )
     );
 
     setReportVisible(true);
@@ -269,79 +298,100 @@ export default function Home() {
     refreshAll();
   }, []);
 
-  const filteredCoins = coins.filter((coin) => {
-    const q = searchCrypto
-      .trim()
-      .toLowerCase();
-
-    if (!q) return true;
-
-    return (
-      coin.name.toLowerCase().includes(q) ||
-      coin.symbol.toLowerCase().includes(q)
-    );
-  });
-
-  const filteredXstocks = xstocks.filter(
-    (asset) => {
-      const q = searchXstocks
-        .trim()
-        .toLowerCase();
+  const filteredCoins =
+    coins.filter((coin) => {
+      const q =
+        searchCrypto
+          .trim()
+          .toLowerCase();
 
       if (!q) return true;
 
       return (
-        asset.name.toLowerCase().includes(q) ||
-        asset.symbol.toLowerCase().includes(q)
+        coin.name
+          .toLowerCase()
+          .includes(q) ||
+        coin.symbol
+          .toLowerCase()
+          .includes(q)
       );
-    }
-  );
+    });
+
+  const filteredXstocks =
+    xstocks.filter((asset) => {
+      const q =
+        searchXstocks
+          .trim()
+          .toLowerCase();
+
+      if (!q) return true;
+
+      return (
+        asset.name
+          .toLowerCase()
+          .includes(q) ||
+        asset.symbol
+          .toLowerCase()
+          .includes(q)
+      );
+    });
 
   const cryptoPerPage = 25;
   const xstocksPerPage = 25;
 
   const cryptoStart =
-    (cryptoPage - 1) * cryptoPerPage;
+    (cryptoPage - 1) *
+    cryptoPerPage;
 
   const xstocksStart =
-    (xstocksPage - 1) * xstocksPerPage;
+    (xstocksPage - 1) *
+    xstocksPerPage;
 
-  const visibleCoins = filteredCoins.slice(
-    cryptoStart,
-    cryptoStart + cryptoPerPage
-  );
+  const visibleCoins =
+    filteredCoins.slice(
+      cryptoStart,
+      cryptoStart +
+        cryptoPerPage
+    );
 
   const visibleXstocks =
     filteredXstocks.slice(
       xstocksStart,
-      xstocksStart + xstocksPerPage
+      xstocksStart +
+        xstocksPerPage
     );
 
-  const totalCryptoPages = Math.max(
-    1,
-    Math.ceil(
-      filteredCoins.length / cryptoPerPage
-    )
-  );
+  const totalCryptoPages =
+    Math.max(
+      1,
+      Math.ceil(
+        filteredCoins.length /
+          cryptoPerPage
+      )
+    );
 
-  const totalXstocksPages = Math.max(
-    1,
-    Math.ceil(
-      filteredXstocks.length / xstocksPerPage
-    )
-  );
+  const totalXstocksPages =
+    Math.max(
+      1,
+      Math.ceil(
+        filteredXstocks.length /
+          xstocksPerPage
+      )
+    );
 
   const xstocksMarketCap =
     xstocks.reduce(
       (sum, item) =>
-        sum + (item.marketCapUsd ?? 0),
+        sum +
+        (item.marketCapUsd ?? 0),
       0
     );
 
   const xstocksVolume =
     xstocks.reduce(
       (sum, item) =>
-        sum + (item.volume24hUsd ?? 0),
+        sum +
+        (item.volume24hUsd ?? 0),
       0
     );
 
@@ -351,21 +401,26 @@ export default function Home() {
 
         <header className="mb-5 border border-emerald-500/20 bg-[#071018] p-5">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+
             <div>
               <div className="mb-2 text-xs font-bold tracking-[0.3em] text-emerald-400">
                 DeFi.Punks™ // INSTITUTIONAL DESK
               </div>
 
               <h1 className="text-3xl font-black tracking-[0.18em] text-white md:text-5xl">
-                POOL <span className="text-cyan-400">RADAR</span>
+                POOL{" "}
+                <span className="text-cyan-400">
+                  RADAR
+                </span>
               </h1>
 
               <p className="mt-2 text-xs tracking-[0.2em] text-zinc-500">
-                NEO™ ANALYST SYSTEM // MARKET TERMINAL
+                NEO™ ANALYST SYSTEM // DEFI INTELLIGENCE TERMINAL
               </p>
             </div>
 
             <div className="flex flex-wrap gap-2">
+
               <button
                 onClick={refreshAll}
                 className="border border-emerald-500/40 bg-emerald-500/5 px-4 py-2 text-xs font-bold tracking-wider text-emerald-400 hover:bg-emerald-500/10"
@@ -374,39 +429,45 @@ export default function Home() {
                   ? "ATUALIZANDO..."
                   : "ATUALIZAR"}
               </button>
+
             </div>
+
           </div>
         </header>
 
         <nav className="mb-5 flex flex-wrap gap-2 border-b border-white/10 pb-3">
+
           {[
             ["pools", "POOLS"],
             ["hash", "HASH REPORT"],
             ["xstocks", "XSTOCKS"],
             ["wallet", "CARTEIRA"],
             ["crypto", "COTAÇÕES"],
-          ].map(([id, label]) => (
-            <button
-              key={id}
-              onClick={() =>
-                setActiveTab(
-                  id as
-                    | "pools"
-                    | "hash"
-                    | "xstocks"
-                    | "wallet"
-                    | "crypto"
-                )
-              }
-              className={`px-4 py-2 text-xs font-bold tracking-[0.15em] transition ${
-                activeTab === id
-                  ? "border border-emerald-400/60 bg-emerald-400/10 text-emerald-300"
-                  : "border border-transparent text-zinc-500 hover:text-zinc-200"
-              }`}
-            >
-              {label}
-            </button>
-          ))}
+          ].map(
+            ([id, label]) => (
+              <button
+                key={id}
+                onClick={() =>
+                  setActiveTab(
+                    id as
+                      | "pools"
+                      | "hash"
+                      | "xstocks"
+                      | "wallet"
+                      | "crypto"
+                  )
+                }
+                className={`px-4 py-2 text-xs font-bold tracking-[0.15em] transition ${
+                  activeTab === id
+                    ? "border border-emerald-400/60 bg-emerald-400/10 text-emerald-300"
+                    : "border border-transparent text-zinc-500 hover:text-zinc-200"
+                }`}
+              >
+                {label}
+              </button>
+            )
+          )}
+
         </nav>
 
         {error && (
@@ -417,7 +478,9 @@ export default function Home() {
 
         {activeTab === "pools" && (
           <section>
+
             <div className="mb-5 grid gap-3 md:grid-cols-3">
+
               <div className="border border-white/10 bg-[#071018] p-5">
                 <div className="text-xs tracking-widest text-zinc-500">
                   POOLS
@@ -437,10 +500,14 @@ export default function Home() {
                   {compactMoney(
                     Math.max(
                       0,
-                      ...pools.map(poolTvl)
+                      ...pools
+                        .map(poolTvl)
                         .filter(
-                          (v): v is number =>
-                            v !== null
+                          (
+                            v
+                          ): v is number =>
+                            v !==
+                            null
                         )
                     )
                   )}
@@ -456,80 +523,132 @@ export default function Home() {
                   LIVE
                 </div>
               </div>
+
             </div>
 
             <div className="overflow-x-auto border border-white/10 bg-[#071018]">
+
               <table className="w-full min-w-[850px] text-left text-sm">
+
                 <thead className="border-b border-white/10 text-xs tracking-wider text-zinc-500">
+
                   <tr>
-                    <th className="p-4">POOL</th>
-                    <th className="p-4">DEX</th>
-                    <th className="p-4">NETWORK</th>
-                    <th className="p-4">TVL</th>
-                    <th className="p-4">VOLUME</th>
-                    <th className="p-4">VOL/TVL</th>
+                    <th className="p-4">
+                      POOL
+                    </th>
+
+                    <th className="p-4">
+                      DEX
+                    </th>
+
+                    <th className="p-4">
+                      NETWORK
+                    </th>
+
+                    <th className="p-4">
+                      TVL
+                    </th>
+
+                    <th className="p-4">
+                      VOLUME
+                    </th>
+
+                    <th className="p-4">
+                      VOL/TVL
+                    </th>
                   </tr>
+
                 </thead>
 
                 <tbody>
+
                   {pools
                     .slice(0, 50)
-                    .map((pool, index) => {
-                      const ratio =
-                        poolVolumeTvl(pool);
+                    .map(
+                      (
+                        pool,
+                        index
+                      ) => {
 
-                      return (
-                        <tr
-                          key={
-                            pool.id ??
-                            `${poolName(pool)}-${index}`
-                          }
-                          className="border-b border-white/5 hover:bg-white/[0.02]"
-                        >
-                          <td className="p-4 font-bold text-white">
-                            {poolName(pool)}
-                          </td>
+                        const ratio =
+                          poolVolumeTvl(
+                            pool
+                          );
 
-                          <td className="p-4 text-zinc-400">
-                            {pool.dex ?? "—"}
-                          </td>
+                        return (
+                          <tr
+                            key={
+                              pool.id ??
+                              `${poolName(
+                                pool
+                              )}-${index}`
+                            }
+                            className="border-b border-white/5 hover:bg-white/[0.02]"
+                          >
 
-                          <td className="p-4 text-zinc-400">
-                            {pool.network ?? "—"}
-                          </td>
+                            <td className="p-4 font-bold text-white">
+                              {poolName(
+                                pool
+                              )}
+                            </td>
 
-                          <td className="p-4 text-emerald-400">
-                            {compactMoney(
-                              poolTvl(pool)
-                            )}
-                          </td>
+                            <td className="p-4 text-zinc-400">
+                              {pool.dex ??
+                                "—"}
+                            </td>
 
-                          <td className="p-4 text-zinc-300">
-                            {compactMoney(
-                              poolVolume(pool)
-                            )}
-                          </td>
+                            <td className="p-4 text-zinc-400">
+                              {pool.network ??
+                                "—"}
+                            </td>
 
-                          <td className="p-4 text-cyan-400">
-                            {ratio == null
-                              ? "—"
-                              : `${ratio.toFixed(
-                                  2
-                                )}x`}
-                          </td>
-                        </tr>
-                      );
-                    })}
+                            <td className="p-4 text-emerald-400">
+                              {compactMoney(
+                                poolTvl(
+                                  pool
+                                )
+                              )}
+                            </td>
+
+                            <td className="p-4 text-zinc-300">
+                              {compactMoney(
+                                poolVolume(
+                                  pool
+                                )
+                              )}
+                            </td>
+
+                            <td className="p-4 text-cyan-400">
+                              {ratio ==
+                              null
+                                ? "—"
+                                : ratio.toFixed(
+                                    2
+                                  ) +
+                                  "x"}
+                            </td>
+
+                          </tr>
+                        );
+                      }
+                    )}
+
                 </tbody>
+
               </table>
+
             </div>
+
           </section>
         )}
 
         {activeTab === "hash" && (
           <section>
+
             <div className="mb-5 flex flex-col gap-3 border border-emerald-500/20 bg-[#071018] p-5 md:flex-row md:items-center md:justify-between">
+
               <div>
+
                 <div className="text-xs font-bold tracking-[0.2em] text-emerald-400">
                   HASH REPORT 3.0
                 </div>
@@ -537,6 +656,7 @@ export default function Home() {
                 <div className="mt-2 text-sm text-zinc-500">
                   NEO™ ANALYST // INSTITUTIONAL MARKET INTELLIGENCE
                 </div>
+
               </div>
 
               <button
@@ -545,32 +665,40 @@ export default function Home() {
               >
                 GERAR HASH REPORT
               </button>
+
             </div>
 
             {!reportVisible ? (
+
               <div className="border border-white/10 bg-[#071018] p-12 text-center">
+
                 <div className="text-4xl font-black tracking-[0.15em] text-zinc-700">
                   HASH REPORT 3.0
                 </div>
 
                 <p className="mx-auto mt-4 max-w-xl text-sm leading-7 text-zinc-500">
-                  Clique em GERAR HASH REPORT para abrir
-                  o relatório institucional NEO™.
+                  Clique em GERAR HASH REPORT para abrir o relatório institucional NEO™.
                 </p>
+
               </div>
+
             ) : (
+
               <HashReport
                 pools={pools}
                 coins={coins}
-                generatedAt={hashGeneratedAt}
               />
+
             )}
+
           </section>
         )}
 
         {activeTab === "xstocks" && (
           <section>
+
             <div className="mb-5 grid gap-3 md:grid-cols-4">
+
               <div className="border border-white/10 bg-[#071018] p-5">
                 <div className="text-xs tracking-widest text-zinc-500">
                   XSTOCKS
@@ -614,9 +742,11 @@ export default function Home() {
                   COINGECKO
                 </div>
               </div>
+
             </div>
 
             <div className="mb-4">
+
               <input
                 value={searchXstocks}
                 onChange={(e) => {
@@ -628,32 +758,72 @@ export default function Home() {
                 placeholder="Buscar xStock..."
                 className="w-full border border-white/10 bg-[#071018] px-4 py-3 text-sm text-white outline-none placeholder:text-zinc-600 focus:border-cyan-400/50"
               />
+
             </div>
 
             <div className="overflow-x-auto border border-white/10 bg-[#071018]">
+
               <table className="w-full min-w-[1200px] text-left text-sm">
+
                 <thead className="border-b border-white/10 text-xs tracking-wider text-zinc-500">
+
                   <tr>
-                    <th className="p-4">#</th>
-                    <th className="p-4">ATIVO</th>
-                    <th className="p-4">PREÇO</th>
-                    <th className="p-4">MARKET CAP</th>
-                    <th className="p-4">VOLUME 24H</th>
-                    <th className="p-4">1H</th>
-                    <th className="p-4">24H</th>
-                    <th className="p-4">7D</th>
-                    <th className="p-4">30D</th>
-                    <th className="p-4">FDV</th>
+                    <th className="p-4">
+                      #
+                    </th>
+
+                    <th className="p-4">
+                      ATIVO
+                    </th>
+
+                    <th className="p-4">
+                      PREÇO
+                    </th>
+
+                    <th className="p-4">
+                      MARKET CAP
+                    </th>
+
+                    <th className="p-4">
+                      VOLUME 24H
+                    </th>
+
+                    <th className="p-4">
+                      1H
+                    </th>
+
+                    <th className="p-4">
+                      24H
+                    </th>
+
+                    <th className="p-4">
+                      7D
+                    </th>
+
+                    <th className="p-4">
+                      30D
+                    </th>
+
+                    <th className="p-4">
+                      FDV
+                    </th>
                   </tr>
+
                 </thead>
 
                 <tbody>
+
                   {visibleXstocks.map(
-                    (asset, index) => (
+                    (
+                      asset,
+                      index
+                    ) => (
+
                       <tr
                         key={asset.id}
                         className="border-b border-white/5 hover:bg-white/[0.02]"
                       >
+
                         <td className="p-4 text-zinc-500">
                           {xstocksStart +
                             index +
@@ -661,6 +831,7 @@ export default function Home() {
                         </td>
 
                         <td className="p-4">
+
                           <div className="font-bold text-white">
                             {asset.name}
                           </div>
@@ -668,6 +839,7 @@ export default function Home() {
                           <div className="text-xs uppercase text-zinc-500">
                             {asset.symbol}
                           </div>
+
                         </td>
 
                         <td className="p-4 text-white">
@@ -733,19 +905,31 @@ export default function Home() {
                             asset.fdvUsd
                           )}
                         </td>
+
                       </tr>
+
                     )
                   )}
+
                 </tbody>
+
               </table>
+
             </div>
 
             <div className="mt-4 flex items-center justify-between text-xs text-zinc-500">
+
               <button
-                disabled={xstocksPage <= 1}
+                disabled={
+                  xstocksPage <= 1
+                }
                 onClick={() =>
                   setXstocksPage(
-                    (p) => Math.max(1, p - 1)
+                    (p) =>
+                      Math.max(
+                        1,
+                        p - 1
+                      )
                   )
                 }
                 className="border border-white/10 px-4 py-2 disabled:opacity-30"
@@ -754,7 +938,8 @@ export default function Home() {
               </button>
 
               <span>
-                Página {xstocksPage} /{" "}
+                Página{" "}
+                {xstocksPage} /{" "}
                 {totalXstocksPages}
               </span>
 
@@ -764,23 +949,27 @@ export default function Home() {
                   totalXstocksPages
                 }
                 onClick={() =>
-                  setXstocksPage((p) =>
-                    Math.min(
-                      totalXstocksPages,
-                      p + 1
-                    )
+                  setXstocksPage(
+                    (p) =>
+                      Math.min(
+                        totalXstocksPages,
+                        p + 1
+                      )
                   )
                 }
                 className="border border-white/10 px-4 py-2 disabled:opacity-30"
               >
                 PRÓXIMA
               </button>
+
             </div>
+
           </section>
         )}
 
         {activeTab === "wallet" && (
           <section className="border border-white/10 bg-[#071018] p-10">
+
             <div className="text-xs font-bold tracking-[0.2em] text-cyan-400">
               CARTEIRA
             </div>
@@ -790,11 +979,11 @@ export default function Home() {
             </h2>
 
             <p className="mt-4 max-w-2xl text-sm leading-7 text-zinc-500">
-              Módulo reservado para integração com
-              Etherscan, Solscan e mempool.space.
+              Módulo reservado para integração com Etherscan, Solscan e mempool.space.
             </p>
 
             <div className="mt-6 grid gap-3 md:grid-cols-3">
+
               <div className="border border-white/10 p-5">
                 <div className="text-xs text-zinc-500">
                   ETHEREUM
@@ -824,14 +1013,19 @@ export default function Home() {
                   EM BREVE
                 </div>
               </div>
+
             </div>
+
           </section>
         )}
 
         {activeTab === "crypto" && (
           <section>
+
             <div className="mb-5 grid gap-3 md:grid-cols-3">
+
               <div className="border border-white/10 bg-[#071018] p-5">
+
                 <div className="text-xs tracking-widest text-zinc-500">
                   ATIVOS
                 </div>
@@ -839,9 +1033,11 @@ export default function Home() {
                 <div className="mt-2 text-3xl font-black text-white">
                   {coins.length}
                 </div>
+
               </div>
 
               <div className="border border-white/10 bg-[#071018] p-5">
+
                 <div className="text-xs tracking-widest text-zinc-500">
                   MARKET DATA
                 </div>
@@ -849,9 +1045,11 @@ export default function Home() {
                 <div className="mt-2 text-xl font-black text-emerald-400">
                   COINGECKO
                 </div>
+
               </div>
 
               <div className="border border-white/10 bg-[#071018] p-5">
+
                 <div className="text-xs tracking-widest text-zinc-500">
                   STATUS
                 </div>
@@ -859,45 +1057,83 @@ export default function Home() {
                 <div className="mt-2 text-xl font-black text-cyan-400">
                   LIVE
                 </div>
+
               </div>
+
             </div>
 
             <div className="mb-4">
+
               <input
                 value={searchCrypto}
                 onChange={(e) => {
                   setSearchCrypto(
                     e.target.value
                   );
+
                   setCryptoPage(1);
                 }}
                 placeholder="Buscar ativo..."
                 className="w-full border border-white/10 bg-[#071018] px-4 py-3 text-sm text-white outline-none placeholder:text-zinc-600 focus:border-emerald-400/50"
               />
+
             </div>
 
             <div className="overflow-x-auto border border-white/10 bg-[#071018]">
+
               <table className="w-full min-w-[1100px] text-left text-sm">
+
                 <thead className="border-b border-white/10 text-xs tracking-wider text-zinc-500">
+
                   <tr>
-                    <th className="p-4">#</th>
-                    <th className="p-4">ATIVO</th>
-                    <th className="p-4">PREÇO</th>
-                    <th className="p-4">MARKET CAP</th>
-                    <th className="p-4">VOLUME 24H</th>
-                    <th className="p-4">1H</th>
-                    <th className="p-4">24H</th>
-                    <th className="p-4">7D</th>
+                    <th className="p-4">
+                      #
+                    </th>
+
+                    <th className="p-4">
+                      ATIVO
+                    </th>
+
+                    <th className="p-4">
+                      PREÇO
+                    </th>
+
+                    <th className="p-4">
+                      MARKET CAP
+                    </th>
+
+                    <th className="p-4">
+                      VOLUME 24H
+                    </th>
+
+                    <th className="p-4">
+                      1H
+                    </th>
+
+                    <th className="p-4">
+                      24H
+                    </th>
+
+                    <th className="p-4">
+                      7D
+                    </th>
                   </tr>
+
                 </thead>
 
                 <tbody>
+
                   {visibleCoins.map(
-                    (coin, index) => (
+                    (
+                      coin,
+                      index
+                    ) => (
+
                       <tr
                         key={coin.id}
                         className="border-b border-white/5 hover:bg-white/[0.02]"
                       >
+
                         <td className="p-4 text-zinc-500">
                           {cryptoStart +
                             index +
@@ -905,6 +1141,7 @@ export default function Home() {
                         </td>
 
                         <td className="p-4">
+
                           <div className="font-bold text-white">
                             {coin.name}
                           </div>
@@ -912,6 +1149,7 @@ export default function Home() {
                           <div className="text-xs uppercase text-zinc-500">
                             {coin.symbol}
                           </div>
+
                         </td>
 
                         <td className="p-4 text-white">
@@ -961,19 +1199,31 @@ export default function Home() {
                             coin.change7d
                           )}
                         </td>
+
                       </tr>
+
                     )
                   )}
+
                 </tbody>
+
               </table>
+
             </div>
 
             <div className="mt-4 flex items-center justify-between text-xs text-zinc-500">
+
               <button
-                disabled={cryptoPage <= 1}
+                disabled={
+                  cryptoPage <= 1
+                }
                 onClick={() =>
                   setCryptoPage(
-                    (p) => Math.max(1, p - 1)
+                    (p) =>
+                      Math.max(
+                        1,
+                        p - 1
+                      )
                   )
                 }
                 className="border border-white/10 px-4 py-2 disabled:opacity-30"
@@ -982,7 +1232,8 @@ export default function Home() {
               </button>
 
               <span>
-                Página {cryptoPage} /{" "}
+                Página{" "}
+                {cryptoPage} /{" "}
                 {totalCryptoPages}
               </span>
 
@@ -992,20 +1243,24 @@ export default function Home() {
                   totalCryptoPages
                 }
                 onClick={() =>
-                  setCryptoPage((p) =>
-                    Math.min(
-                      totalCryptoPages,
-                      p + 1
-                    )
+                  setCryptoPage(
+                    (p) =>
+                      Math.min(
+                        totalCryptoPages,
+                        p + 1
+                      )
                   )
                 }
                 className="border border-white/10 px-4 py-2 disabled:opacity-30"
               >
                 PRÓXIMA
               </button>
+
             </div>
+
           </section>
         )}
+
       </div>
     </main>
   );
