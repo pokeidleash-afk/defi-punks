@@ -5,7 +5,7 @@ const SUBGRAPHS = {
     "5zvR82QoaXYFyDEKLZ9t6v9adgnptxYpKpSbxtgVENFV",
 
   arbitrum:
-    "3V7ZY6muhxaQL5qvntX1CFXJ32W7BxXZTGTwmpH5J4t3",
+    "FbCGRftH4a3yZugY7TnbYgPJVEv2LvMT6oF1fxPe9aJM",
 };
 
 const NETWORKS = [
