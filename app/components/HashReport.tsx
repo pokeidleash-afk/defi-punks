@@ -3,6 +3,7 @@
 type HashReportProps = {
   pools?: any[];
   coins?: any[];
+  generatedAt?: string;
 };
 
 function fmtUsd(value: number | null | undefined) {
@@ -26,6 +27,7 @@ function fmtPct(value: number | null | undefined) {
 export default function HashReport({
   pools = [],
   coins = [],
+  generatedAt,
 }: HashReportProps) {
   const btc =
     coins.find(
@@ -50,7 +52,9 @@ export default function HashReport({
 
   const topPool = pools.length > 0 ? pools[0] : null;
 
-  const today = new Date().toLocaleDateString("pt-BR");
+  const today =
+    generatedAt ||
+    new Date().toLocaleDateString("pt-BR");
 
   return (
     <section className="hash-report">
@@ -76,6 +80,7 @@ export default function HashReport({
 
       <div>
         <strong>MARKET INTELLIGENCE</strong>
+
         <p>
           Estrutura de mercado monitorada através dos dados
           disponíveis no Pool Radar.
@@ -91,7 +96,10 @@ export default function HashReport({
           <h3>BTC / USD</h3>
 
           <strong>
-            {fmtUsd(btc?.priceUsd ?? btc?.current_price)}
+            {fmtUsd(
+              btc?.priceUsd ??
+                btc?.current_price
+            )}
           </strong>
 
           <div>
@@ -106,7 +114,10 @@ export default function HashReport({
           <h3>ETH / USD</h3>
 
           <strong>
-            {fmtUsd(eth?.priceUsd ?? eth?.current_price)}
+            {fmtUsd(
+              eth?.priceUsd ??
+                eth?.current_price
+            )}
           </strong>
 
           <div>
@@ -121,7 +132,10 @@ export default function HashReport({
           <h3>SOL / USD</h3>
 
           <strong>
-            {fmtUsd(sol?.priceUsd ?? sol?.current_price)}
+            {fmtUsd(
+              sol?.priceUsd ??
+                sol?.current_price
+            )}
           </strong>
 
           <div>
@@ -283,7 +297,9 @@ export default function HashReport({
 
         <div>
           <h3>CONSERVADOR</h3>
+
           <strong>WIDE</strong>
+
           <p>
             Maior durabilidade de range e menor necessidade
             de gestão.
@@ -292,7 +308,9 @@ export default function HashReport({
 
         <div>
           <h3>BALANCED</h3>
+
           <strong>MEDIUM</strong>
+
           <p>
             Equilíbrio entre eficiência de capital e
             durabilidade.
@@ -301,7 +319,9 @@ export default function HashReport({
 
         <div>
           <h3>CONCENTRATED</h3>
+
           <strong>HIGH RISK</strong>
+
           <p>
             Maior eficiência potencial, porém exige gestão
             frequente.
@@ -310,7 +330,9 @@ export default function HashReport({
 
         <div>
           <h3>NEO MODE</h3>
+
           <strong>GRADUAL</strong>
+
           <p>
             Evitar concentração excessiva em movimentos de
             alta volatilidade.
