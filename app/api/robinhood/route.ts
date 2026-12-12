@@ -2,8 +2,16 @@ import { NextResponse } from "next/server";
 
 const ROBINHOOD_URL = "https://api.robinhood.com/rhj/assets";
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
+    const { searchParams } = new URL(request.url);
+
+    const page = Number(searchParams.get("page") ?? "1");
+    const limit = Math.min(
+      Number(searchParams.get("limit") ?? "25"),
+      100
+    );
+
     const response = await fetch(ROBINHOOD_URL, {
       method: "GET",
       headers: {
@@ -22,13 +30,12 @@ export async function GET() {
           source: "Robinhood",
           status: "error",
           httpStatus: response.status,
-          details: data,
         },
         { status: response.status }
       );
     }
 
-    const assets = (data?.assets ?? []).map((asset: any) => {
+    const allAssets = (data?.assets ?? []).map((asset: any) => {
       const deployment = asset.deployments?.[0] ?? {};
 
       return {
@@ -41,23 +48,22 @@ export async function GET() {
         decimals: asset.tokenDecimals ?? null,
         isin: asset.isin ?? null,
         multiplier: asset.currentMultiplier ?? null,
-        transporterEnabled: deployment.transporterEnabled ?? false,
-        replicatorEnabled: deployment.replicatorEnabled ?? false,
         logoUrl: asset.logoUrl ?? null,
-        trading: {
-          market: asset.tradingCapabilities?.market ?? null,
-          extended: asset.tradingCapabilities?.extended ?? null,
-          overnight: asset.tradingCapabilities?.overnight ?? null,
-        },
       };
     });
+
+    const start = (page - 1) * limit;
+    const assets = allAssets.slice(start, start + limit);
 
     return NextResponse.json({
       source: "Robinhood",
       status: "online",
       network: "Robinhood Chain",
       chainId: 4663,
-      totalAssets: assets.length,
+      page,
+      limit,
+      totalAssets: allAssets.length,
+      totalPages: Math.ceil(allAssets.length / limit),
       assets,
     });
   } catch (error) {
