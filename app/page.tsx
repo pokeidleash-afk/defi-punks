@@ -25,6 +25,37 @@ type ApiResponse = {
   coins: Coin[];
 };
 
+type Xstock = {
+  rank: number;
+  id: string | null;
+  name: string | null;
+  symbol: string | null;
+  image: string | null;
+  priceUsd: number | null;
+  marketCapUsd: number | null;
+  fdvUsd: number | null;
+  volume24hUsd: number | null;
+  change1h: number | null;
+  change24h: number | null;
+  change7d: number | null;
+  change30d: number | null;
+  circulatingSupply: number | null;
+  totalSupply: number | null;
+  lastUpdated: string | null;
+};
+
+type XstocksResponse = {
+  source: string;
+  status: string;
+  market: string;
+  category: string;
+  page: number;
+  perPage: number;
+  total: number;
+  updatedAt: string;
+  assets: Xstock[];
+};
+
 const tabs = [
   "Pools",
   "Hash Report",
@@ -61,6 +92,12 @@ function formatCompactUsd(value: number | null) {
   return `$${value.toFixed(2)}`;
 }
 
+function formatNumber(value: number | null) {
+  if (value === null || value === undefined) return "—";
+
+  return new Intl.NumberFormat("en-US").format(value);
+}
+
 function formatChange(value: number | null) {
   if (value === null || value === undefined) return "—";
 
@@ -69,7 +106,7 @@ function formatChange(value: number | null) {
 
 function Change({ value }: { value: number | null }) {
   if (value === null || value === undefined) {
-    return <span>—</span>;
+    return <span className="text-slate-600">—</span>;
   }
 
   return (
@@ -90,6 +127,14 @@ export default function Home() {
   const [page, setPage] = useState(1);
   const [hasNext, setHasNext] = useState(false);
   const [updatedAt, setUpdatedAt] = useState("");
+
+  // XSTOCKS
+  const [xstocks, setXstocks] = useState<Xstock[]>([]);
+  const [xstocksLoading, setXstocksLoading] = useState(false);
+  const [xstocksError, setXstocksError] = useState("");
+  const [xstocksSearch, setXstocksSearch] = useState("");
+  const [xstocksPage, setXstocksPage] = useState(1);
+  const [xstocksUpdatedAt, setXstocksUpdatedAt] = useState("");
 
   async function loadCoins(currentPage = page) {
     try {
@@ -117,9 +162,45 @@ export default function Home() {
     }
   }
 
+  async function loadXstocks(currentPage = xstocksPage) {
+    try {
+      setXstocksLoading(true);
+      setXstocksError("");
+
+      const response = await fetch(
+        `/api/xstocks?page=${currentPage}&perPage=250`,
+        {
+          cache: "no-store",
+        }
+      );
+
+      if (!response.ok) {
+        throw new Error("Erro ao carregar Xstocks");
+      }
+
+      const data: XstocksResponse = await response.json();
+
+      setXstocks(data.assets || []);
+      setXstocksUpdatedAt(data.updatedAt || "");
+    } catch (err) {
+      console.error(err);
+      setXstocksError(
+        "Não foi possível carregar os dados de Xstocks."
+      );
+    } finally {
+      setXstocksLoading(false);
+    }
+  }
+
   useEffect(() => {
     loadCoins(page);
   }, [page]);
+
+  useEffect(() => {
+    if (activeTab === "Xstocks") {
+      loadXstocks(xstocksPage);
+    }
+  }, [activeTab, xstocksPage]);
 
   const filteredCoins = useMemo(() => {
     const term = search.trim().toLowerCase();
@@ -132,6 +213,33 @@ export default function Home() {
         coin.symbol.toLowerCase().includes(term)
     );
   }, [coins, search]);
+
+  const filteredXstocks = useMemo(() => {
+    const term = xstocksSearch.trim().toLowerCase();
+
+    if (!term) return xstocks;
+
+    return xstocks.filter(
+      (asset) =>
+        asset.name?.toLowerCase().includes(term) ||
+        asset.symbol?.toLowerCase().includes(term) ||
+        asset.id?.toLowerCase().includes(term)
+    );
+  }, [xstocks, xstocksSearch]);
+
+  const xstocksMarketCap = useMemo(() => {
+    return xstocks.reduce(
+      (total, asset) => total + (asset.marketCapUsd ?? 0),
+      0
+    );
+  }, [xstocks]);
+
+  const xstocksVolume = useMemo(() => {
+    return xstocks.reduce(
+      (total, asset) => total + (asset.volume24hUsd ?? 0),
+      0
+    );
+  }, [xstocks]);
 
   return (
     <main className="min-h-screen bg-[#05070b] text-white">
@@ -161,6 +269,10 @@ export default function Home() {
               onClick={() => {
                 if (activeTab === "Cotações") {
                   loadCoins(page);
+                }
+
+                if (activeTab === "Xstocks") {
+                  loadXstocks(xstocksPage);
                 }
               }}
               className="rounded border border-cyan-400/30 px-4 py-2 text-xs font-bold tracking-wider text-cyan-300 transition hover:bg-cyan-400/10"
@@ -219,7 +331,6 @@ export default function Home() {
               </div>
             </div>
 
-            {/* STATUS */}
             <div className="mb-4 flex flex-wrap items-center gap-4 text-xs text-slate-500">
               <span>
                 Fonte:{" "}
@@ -340,7 +451,6 @@ export default function Home() {
               </div>
             )}
 
-            {/* PAGINAÇÃO */}
             <div className="mt-5 flex items-center justify-between">
               <button
                 disabled={page === 1 || loading}
@@ -369,28 +479,54 @@ export default function Home() {
         {/* XSTOCKS */}
         {activeTab === "Xstocks" && (
           <section>
-            <div className="mb-5">
-              <div className="text-xs tracking-[0.25em] text-cyan-400">
-                TOKENIZED REAL-WORLD ASSETS
+            <div className="mb-5 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+              <div>
+                <div className="text-xs tracking-[0.25em] text-cyan-400">
+                  TOKENIZED REAL-WORLD ASSETS
+                </div>
+
+                <h2 className="mt-1 text-2xl font-bold">
+                  Xstocks Market
+                </h2>
+
+                <p className="mt-1 text-sm text-slate-500">
+                  Ações e ETFs tokenizados do ecossistema xStocks.
+                </p>
               </div>
 
-              <h2 className="mt-1 text-2xl font-bold">
-                Xstocks
-              </h2>
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <input
+                  value={xstocksSearch}
+                  onChange={(e) => setXstocksSearch(e.target.value)}
+                  placeholder="Buscar ação ou ETF..."
+                  className="w-full rounded border border-cyan-400/20 bg-black/40 px-4 py-2 text-sm text-white outline-none placeholder:text-slate-600 focus:border-cyan-400/60 sm:w-72"
+                />
 
-              <p className="mt-1 text-sm text-slate-500">
-                Mercado de ações e ETFs tokenizados em blockchain.
-              </p>
+                <div className="rounded border border-white/10 bg-white/[0.02] px-4 py-2 text-xs text-slate-400">
+                  {filteredXstocks.length} ativos
+                </div>
+              </div>
             </div>
 
+            {/* XSTOCKS SUMMARY */}
             <div className="mb-6 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
               <div className="rounded-lg border border-cyan-400/15 bg-[#080b11] p-5">
                 <div className="text-[10px] uppercase tracking-[0.2em] text-slate-500">
-                  RWA Distributed Value
+                  Market Cap Xstocks
                 </div>
 
                 <div className="mt-2 text-2xl font-black text-cyan-300">
-                  —
+                  {formatCompactUsd(xstocksMarketCap)}
+                </div>
+              </div>
+
+              <div className="rounded-lg border border-cyan-400/15 bg-[#080b11] p-5">
+                <div className="text-[10px] uppercase tracking-[0.2em] text-slate-500">
+                  Volume 24H
+                </div>
+
+                <div className="mt-2 text-2xl font-black text-white">
+                  {formatCompactUsd(xstocksVolume)}
                 </div>
               </div>
 
@@ -400,17 +536,7 @@ export default function Home() {
                 </div>
 
                 <div className="mt-2 text-2xl font-black text-white">
-                  —
-                </div>
-              </div>
-
-              <div className="rounded-lg border border-cyan-400/15 bg-[#080b11] p-5">
-                <div className="text-[10px] uppercase tracking-[0.2em] text-slate-500">
-                  Holders
-                </div>
-
-                <div className="mt-2 text-2xl font-black text-white">
-                  —
+                  {xstocks.length}
                 </div>
               </div>
 
@@ -419,26 +545,205 @@ export default function Home() {
                   Redes
                 </div>
 
-                <div className="mt-2 text-2xl font-black text-white">
-                  ETH / L2 / SOL
+                <div className="mt-2 text-lg font-black text-white">
+                  Ethereum · Solana · L2s
                 </div>
               </div>
             </div>
 
-            <div className="rounded-lg border border-cyan-400/15 bg-[#080b11] p-10 text-center">
-              <div className="text-xs tracking-[0.3em] text-cyan-400">
-                XSTOCKS MARKET DATA
+            {/* XSTOCKS STATUS */}
+            <div className="mb-4 flex flex-wrap items-center gap-4 text-xs text-slate-500">
+              <span>
+                Fonte:{" "}
+                <strong className="text-cyan-400">
+                  CoinGecko
+                </strong>
+              </span>
+
+              <span>
+                Categoria:{" "}
+                <strong className="text-white">
+                  xstocks-ecosystem
+                </strong>
+              </span>
+
+              {xstocksUpdatedAt && (
+                <span>
+                  Atualizado:{" "}
+                  {new Date(xstocksUpdatedAt).toLocaleTimeString(
+                    "pt-BR"
+                  )}
+                </span>
+              )}
+            </div>
+
+            {xstocksLoading && (
+              <div className="rounded border border-cyan-400/20 bg-cyan-400/5 p-8 text-center text-sm text-cyan-300">
+                CARREGANDO MERCADO XSTOCKS...
+              </div>
+            )}
+
+            {xstocksError && (
+              <div className="rounded border border-red-400/30 bg-red-400/5 p-6 text-center text-sm text-red-300">
+                {xstocksError}
+              </div>
+            )}
+
+            {!xstocksLoading && !xstocksError && (
+              <div className="overflow-hidden rounded-lg border border-cyan-400/15 bg-[#080b11]">
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[1500px] border-collapse text-sm">
+                    <thead>
+                      <tr className="border-b border-white/10 bg-white/[0.025] text-left text-[10px] uppercase tracking-[0.18em] text-slate-500">
+                        <th className="px-4 py-4">#</th>
+                        <th className="px-4 py-4">Ativo</th>
+                        <th className="px-4 py-4 text-right">
+                          Preço
+                        </th>
+                        <th className="px-4 py-4 text-right">
+                          Market Cap
+                        </th>
+                        <th className="px-4 py-4 text-right">
+                          Volume 24H
+                        </th>
+                        <th className="px-4 py-4 text-right">
+                          1H
+                        </th>
+                        <th className="px-4 py-4 text-right">
+                          24H
+                        </th>
+                        <th className="px-4 py-4 text-right">
+                          7D
+                        </th>
+                        <th className="px-4 py-4 text-right">
+                          30D
+                        </th>
+                        <th className="px-4 py-4 text-right">
+                          FDV
+                        </th>
+                        <th className="px-4 py-4 text-right">
+                          Supply
+                        </th>
+                      </tr>
+                    </thead>
+
+                    <tbody>
+                      {filteredXstocks.map((asset) => (
+                        <tr
+                          key={asset.id ?? asset.symbol}
+                          className="border-b border-white/[0.06] transition hover:bg-cyan-400/[0.035]"
+                        >
+                          <td className="px-4 py-4 text-slate-500">
+                            #{asset.rank}
+                          </td>
+
+                          <td className="px-4 py-4">
+                            <div className="flex items-center gap-3">
+                              {asset.image ? (
+                                <img
+                                  src={asset.image}
+                                  alt={asset.name ?? ""}
+                                  className="h-9 w-9 rounded-full"
+                                />
+                              ) : (
+                                <div className="h-9 w-9 rounded-full border border-white/10" />
+                              )}
+
+                              <div>
+                                <div className="font-bold text-white">
+                                  {asset.name ?? "—"}
+                                </div>
+
+                                <div className="text-[10px] uppercase tracking-wider text-cyan-400">
+                                  {asset.symbol ?? "—"}
+                                </div>
+                              </div>
+                            </div>
+                          </td>
+
+                          <td className="px-4 py-4 text-right font-mono font-semibold text-white">
+                            {formatUsd(asset.priceUsd)}
+                          </td>
+
+                          <td className="px-4 py-4 text-right font-mono text-cyan-300">
+                            {formatCompactUsd(asset.marketCapUsd)}
+                          </td>
+
+                          <td className="px-4 py-4 text-right font-mono text-slate-400">
+                            {formatCompactUsd(asset.volume24hUsd)}
+                          </td>
+
+                          <td className="px-4 py-4 text-right font-mono">
+                            <Change value={asset.change1h} />
+                          </td>
+
+                          <td className="px-4 py-4 text-right font-mono font-semibold">
+                            <Change value={asset.change24h} />
+                          </td>
+
+                          <td className="px-4 py-4 text-right font-mono">
+                            <Change value={asset.change7d} />
+                          </td>
+
+                          <td className="px-4 py-4 text-right font-mono">
+                            <Change value={asset.change30d} />
+                          </td>
+
+                          <td className="px-4 py-4 text-right font-mono text-slate-300">
+                            {formatCompactUsd(asset.fdvUsd)}
+                          </td>
+
+                          <td className="px-4 py-4 text-right font-mono text-slate-500">
+                            {formatNumber(
+                              asset.circulatingSupply
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                {filteredXstocks.length === 0 && (
+                  <div className="p-10 text-center text-sm text-slate-500">
+                    Nenhum Xstock encontrado.
+                  </div>
+                )}
+              </div>
+            )}
+
+            <div className="mt-5 flex items-center justify-between">
+              <button
+                disabled={xstocksPage === 1 || xstocksLoading}
+                onClick={() =>
+                  setXstocksPage((current) =>
+                    Math.max(1, current - 1)
+                  )
+                }
+                className="rounded border border-white/10 px-4 py-2 text-xs font-bold text-slate-400 transition hover:bg-white/5 disabled:cursor-not-allowed disabled:opacity-30"
+              >
+                ← ANTERIOR
+              </button>
+
+              <div className="text-xs text-slate-500">
+                Página{" "}
+                <span className="font-bold text-cyan-400">
+                  {xstocksPage}
+                </span>
               </div>
 
-              <h3 className="mt-3 text-xl font-bold">
-                Conexão com dados reais
-              </h3>
-
-              <p className="mx-auto mt-3 max-w-2xl text-sm text-slate-500">
-                A próxima etapa vai conectar esta área aos dados reais de
-                xStocks, incluindo preços, variações, capitalização RWA,
-                volume, holders, redes e contratos.
-              </p>
+              <button
+                disabled={
+                  xstocksLoading ||
+                  xstocks.length < 250
+                }
+                onClick={() =>
+                  setXstocksPage((current) => current + 1)
+                }
+                className="rounded border border-cyan-400/20 px-4 py-2 text-xs font-bold text-cyan-400 transition hover:bg-cyan-400/5 disabled:cursor-not-allowed disabled:opacity-30"
+              >
+                PRÓXIMA →
+              </button>
             </div>
           </section>
         )}
