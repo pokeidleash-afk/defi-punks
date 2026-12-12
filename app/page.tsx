@@ -193,13 +193,140 @@ export default function Home() {
       const data =
         await response.json();
 
-      setPools(
-        Array.isArray(data?.pools)
-          ? data.pools
-          : []
+      let rawPools: any[] = [];
+
+      if (Array.isArray(data)) {
+        rawPools = data;
+      } else if (Array.isArray(data?.pools)) {
+        rawPools = data.pools;
+      } else if (
+        Array.isArray(data?.data?.pools)
+      ) {
+        rawPools = data.data.pools;
+      } else if (
+        Array.isArray(data?.result?.pools)
+      ) {
+        rawPools = data.result.pools;
+      }
+
+      const normalizedPools: Pool[] =
+        rawPools.map((pool: any) => {
+          const token0 =
+            pool?.token0 ?? {};
+
+          const token1 =
+            pool?.token1 ?? {};
+
+          const pair =
+            pool?.pair ??
+            pool?.name ??
+            pool?.symbol ??
+            (
+              token0?.symbol &&
+              token1?.symbol
+                ? token0.symbol +
+                  "/" +
+                  token1.symbol
+                : undefined
+            );
+
+          const tvl =
+            pool?.tvl ??
+            pool?.totalValueLockedUSD ??
+            pool?.totalValueLocked ??
+            pool?.liquidityUSD ??
+            pool?.totalValueLockedUsd ??
+            null;
+
+          const volume24h =
+            pool?.volume24h ??
+            pool?.volume24hUSD ??
+            pool?.volumeUSD24h ??
+            pool?.volumeUSD ??
+            pool?.volume ??
+            null;
+
+          return {
+            id:
+              pool?.id ??
+              pool?.address ??
+              pool?.poolAddress ??
+              undefined,
+
+            name:
+              pool?.name ??
+              pair ??
+              undefined,
+
+            pair,
+
+            symbol:
+              pool?.symbol ??
+              undefined,
+
+            token0: {
+              symbol:
+                token0?.symbol ??
+                token0?.ticker ??
+                undefined,
+              name:
+                token0?.name ??
+                undefined,
+            },
+
+            token1: {
+              symbol:
+                token1?.symbol ??
+                token1?.ticker ??
+                undefined,
+              name:
+                token1?.name ??
+                undefined,
+            },
+
+            dex:
+              pool?.dex ??
+              pool?.protocol ??
+              pool?.exchange ??
+              "Uniswap",
+
+            network:
+              pool?.network ??
+              pool?.chain ??
+              pool?.chainName ??
+              "Ethereum",
+
+            feeTier:
+              pool?.feeTier ??
+              pool?.fee ??
+              undefined,
+
+            totalValueLockedUSD:
+              tvl,
+
+            tvl,
+
+            volumeUSD:
+              pool?.volumeUSD ??
+              volume24h,
+
+            volume24h,
+          };
+        });
+
+      console.log(
+        "Pools carregadas:",
+        normalizedPools.length
       );
+
+      setPools(normalizedPools);
     } catch (err) {
-      console.error(err);
+      console.error(
+        "Erro ao carregar pools:",
+        err
+      );
+
+      setPools([]);
     }
   }
 
@@ -768,45 +895,16 @@ export default function Home() {
                 <thead className="border-b border-white/10 text-xs tracking-wider text-zinc-500">
 
                   <tr>
-                    <th className="p-4">
-                      #
-                    </th>
-
-                    <th className="p-4">
-                      ATIVO
-                    </th>
-
-                    <th className="p-4">
-                      PREÇO
-                    </th>
-
-                    <th className="p-4">
-                      MARKET CAP
-                    </th>
-
-                    <th className="p-4">
-                      VOLUME 24H
-                    </th>
-
-                    <th className="p-4">
-                      1H
-                    </th>
-
-                    <th className="p-4">
-                      24H
-                    </th>
-
-                    <th className="p-4">
-                      7D
-                    </th>
-
-                    <th className="p-4">
-                      30D
-                    </th>
-
-                    <th className="p-4">
-                      FDV
-                    </th>
+                    <th className="p-4">#</th>
+                    <th className="p-4">ATIVO</th>
+                    <th className="p-4">PREÇO</th>
+                    <th className="p-4">MARKET CAP</th>
+                    <th className="p-4">VOLUME 24H</th>
+                    <th className="p-4">1H</th>
+                    <th className="p-4">24H</th>
+                    <th className="p-4">7D</th>
+                    <th className="p-4">30D</th>
+                    <th className="p-4">FDV</th>
                   </tr>
 
                 </thead>
@@ -831,7 +929,6 @@ export default function Home() {
                         </td>
 
                         <td className="p-4">
-
                           <div className="font-bold text-white">
                             {asset.name}
                           </div>
@@ -839,7 +936,6 @@ export default function Home() {
                           <div className="text-xs uppercase text-zinc-500">
                             {asset.symbol}
                           </div>
-
                         </td>
 
                         <td className="p-4 text-white">
@@ -1086,37 +1182,14 @@ export default function Home() {
                 <thead className="border-b border-white/10 text-xs tracking-wider text-zinc-500">
 
                   <tr>
-                    <th className="p-4">
-                      #
-                    </th>
-
-                    <th className="p-4">
-                      ATIVO
-                    </th>
-
-                    <th className="p-4">
-                      PREÇO
-                    </th>
-
-                    <th className="p-4">
-                      MARKET CAP
-                    </th>
-
-                    <th className="p-4">
-                      VOLUME 24H
-                    </th>
-
-                    <th className="p-4">
-                      1H
-                    </th>
-
-                    <th className="p-4">
-                      24H
-                    </th>
-
-                    <th className="p-4">
-                      7D
-                    </th>
+                    <th className="p-4">#</th>
+                    <th className="p-4">ATIVO</th>
+                    <th className="p-4">PREÇO</th>
+                    <th className="p-4">MARKET CAP</th>
+                    <th className="p-4">VOLUME 24H</th>
+                    <th className="p-4">1H</th>
+                    <th className="p-4">24H</th>
+                    <th className="p-4">7D</th>
                   </tr>
 
                 </thead>
