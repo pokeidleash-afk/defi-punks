@@ -18,7 +18,10 @@ const fmtUsd = (value: number | null | undefined) => {
 
 const fmtPct = (value: number | null | undefined) => {
   if (value == null || Number.isNaN(value)) return "—";
-  return `${value >= 0 ? "+" : ""}${value.toFixed(2)}%`;
+
+  const sign = value >= 0 ? "+" : "";
+
+  return sign + value.toFixed(2) + "%";
 };
 
 export default function HashReport({
@@ -62,11 +65,21 @@ export default function HashReport({
           --void: #040810;
           --panel: #07111d;
           --line: rgba(0, 212, 255, .18);
+
           color: #dcecff;
           background:
-            radial-gradient(circle at 20% 0%, rgba(0,255,163,.08), transparent 28%),
-            radial-gradient(circle at 90% 10%, rgba(0,212,255,.08), transparent 30%),
+            radial-gradient(
+              circle at 20% 0%,
+              rgba(0,255,163,.08),
+              transparent 28%
+            ),
+            radial-gradient(
+              circle at 90% 10%,
+              rgba(0,212,255,.08),
+              transparent 30%
+            ),
             var(--void);
+
           border: 1px solid var(--line);
           padding: 22px;
           font-family: "Courier New", monospace;
@@ -122,7 +135,12 @@ export default function HashReport({
         }
 
         .hr-card {
-          background: linear-gradient(145deg, rgba(7,17,29,.96), rgba(3,9,16,.96));
+          background: linear-gradient(
+            145deg,
+            rgba(7,17,29,.96),
+            rgba(3,9,16,.96)
+          );
+
           border: 1px solid var(--line);
           padding: 14px;
           min-height: 92px;
@@ -286,38 +304,59 @@ export default function HashReport({
       <div className="hr-grid">
         <div className="hr-card">
           <div className="hr-label">BTC / USD</div>
+
           <div className="hr-value">
             {fmtUsd(btc?.priceUsd ?? btc?.current_price)}
           </div>
+
           <div className="green">
-            {fmtPct(btc?.change24h ?? btc?.price_change_percentage_24h)}
+            {fmtPct(
+              btc?.change24h ??
+                btc?.price_change_percentage_24h
+            )}
           </div>
         </div>
 
         <div className="hr-card">
           <div className="hr-label">ETH / USD</div>
+
           <div className="hr-value">
             {fmtUsd(eth?.priceUsd ?? eth?.current_price)}
           </div>
+
           <div className="green">
-            {fmtPct(eth?.change24h ?? eth?.price_change_percentage_24h)}
+            {fmtPct(
+              eth?.change24h ??
+                eth?.price_change_percentage_24h
+            )}
           </div>
         </div>
 
         <div className="hr-card">
           <div className="hr-label">SOL / USD</div>
+
           <div className="hr-value">
             {fmtUsd(sol?.priceUsd ?? sol?.current_price)}
           </div>
+
           <div className="cyan">
-            {fmtPct(sol?.change24h ?? sol?.price_change_percentage_24h)}
+            {fmtPct(
+              sol?.change24h ??
+                sol?.price_change_percentage_24h
+            )}
           </div>
         </div>
 
         <div className="hr-card">
           <div className="hr-label">POOLS MONITORADAS</div>
-          <div className="hr-value">{pools.length}</div>
-          <div className="yellow">POOL RADAR</div>
+
+          <div className="hr-value">
+            {pools.length}
+          </div>
+
+          <div className="yellow">
+            POOL RADAR
+          </div>
         </div>
       </div>
 
@@ -328,19 +367,25 @@ export default function HashReport({
 
         <div className="hr-card">
           <p>
-            O HASH REPORT 3.0 consolida os principais sinais de mercado do
-            ecossistema DeFi.Punks™, com foco em liquidez, preços, volume,
-            estrutura de mercado e oportunidades de pools.
+            O HASH REPORT 3.0 consolida os principais sinais
+            de mercado do ecossistema DeFi.Punks™, com foco em
+            liquidez, preços, volume, estrutura de mercado e
+            oportunidades de pools.
           </p>
 
           <p>
-            <span className="green">NEO™ STATUS:</span>{" "}
+            <span className="green">
+              NEO™ STATUS:
+            </span>{" "}
             monitoramento operacional ativo.
           </p>
 
           <p>
-            <span className="yellow">RISK MODE:</span>{" "}
-            análise gradual — evitar decisões baseadas em um único indicador.
+            <span className="yellow">
+              RISK MODE:
+            </span>{" "}
+            análise gradual — evitar decisões baseadas em um
+            único indicador.
           </p>
         </div>
       </div>
@@ -352,27 +397,59 @@ export default function HashReport({
 
         <div className="hr-grid">
           <div className="hr-card">
-            <div className="hr-label">FEAR & GREED</div>
-            <div className="hr-value yellow">—</div>
-            <div>aguardando fonte</div>
+            <div className="hr-label">
+              FEAR & GREED
+            </div>
+
+            <div className="hr-value yellow">
+              —
+            </div>
+
+            <div>
+              aguardando fonte
+            </div>
           </div>
 
           <div className="hr-card">
-            <div className="hr-label">BTC DOMINANCE</div>
-            <div className="hr-value cyan">—</div>
-            <div>aguardando fonte</div>
+            <div className="hr-label">
+              BTC DOMINANCE
+            </div>
+
+            <div className="hr-value cyan">
+              —
+            </div>
+
+            <div>
+              aguardando fonte
+            </div>
           </div>
 
           <div className="hr-card">
-            <div className="hr-label">STABLECOINS</div>
-            <div className="hr-value">—</div>
-            <div>aguardando fonte</div>
+            <div className="hr-label">
+              STABLECOINS
+            </div>
+
+            <div className="hr-value">
+              —
+            </div>
+
+            <div>
+              aguardando fonte
+            </div>
           </div>
 
           <div className="hr-card">
-            <div className="hr-label">ALTCOIN INDEX</div>
-            <div className="hr-value">—</div>
-            <div>aguardando fonte</div>
+            <div className="hr-label">
+              ALTCOIN INDEX
+            </div>
+
+            <div className="hr-value">
+              —
+            </div>
+
+            <div>
+              aguardando fonte
+            </div>
           </div>
         </div>
       </div>
@@ -396,46 +473,57 @@ export default function HashReport({
               </thead>
 
               <tbody>
-                {pools.slice(0, 8).map((pool, index) => (
-                  <tr key={pool.id ?? index}>
-                    <td>
-                      {pool.pair ??
-                        pool.symbol ??
-                        `${pool.token0?.symbol ?? "TOKEN"} / ${
-                          pool.token1?.symbol ?? "TOKEN"
-                        }`}
-                    </td>
+                {pools.slice(0, 8).map(
+                  (pool, index) => (
+                    <tr
+                      key={
+                        pool.id ?? index
+                      }
+                    >
+                      <td>
+                        {pool.pair ??
+                          pool.symbol ??
+                          `${pool.token0?.symbol ?? "TOKEN"} / ${
+                            pool.token1?.symbol ?? "TOKEN"
+                          }`}
+                      </td>
 
-                    <td>
-                      {pool.dex ?? pool.protocol ?? "Uniswap"}
-                    </td>
+                      <td>
+                        {pool.dex ??
+                          pool.protocol ??
+                          "Uniswap"}
+                      </td>
 
-                    <td>
-                      {fmtUsd(
-                        pool.tvl ??
-                          pool.totalValueLockedUSD ??
-                          pool.tvlUsd
-                      )}
-                    </td>
+                      <td>
+                        {fmtUsd(
+                          pool.tvl ??
+                            pool.totalValueLockedUSD ??
+                            pool.tvlUsd
+                        )}
+                      </td>
 
-                    <td>
-                      {fmtUsd(
-                        pool.volume24h ??
-                          pool.volumeUSD ??
-                          pool.volume24hUsd
-                      )}
-                    </td>
+                      <td>
+                        {fmtUsd(
+                          pool.volume24h ??
+                            pool.volumeUSD ??
+                            pool.volume24hUsd
+                        )}
+                      </td>
 
-                    <td>
-                      <span className="hr-badge">ACTIVE</span>
-                    </td>
-                  </tr>
-                ))}
+                      <td>
+                        <span className="hr-badge">
+                          ACTIVE
+                        </span>
+                      </td>
+                    </tr>
+                  )
+                )}
 
                 {pools.length === 0 && (
                   <tr>
                     <td colSpan={5}>
-                      Nenhuma pool disponível no momento.
+                      Nenhuma pool disponível
+                      no momento.
                     </td>
                   </tr>
                 )}
@@ -453,7 +541,9 @@ export default function HashReport({
         <div className="hr-card">
           {topPool ? (
             <>
-              <div className="hr-label">POOL DE MAIOR PRIORIDADE</div>
+              <div className="hr-label">
+                POOL DE MAIOR PRIORIDADE
+              </div>
 
               <div className="hr-value green">
                 {topPool.pair ??
@@ -489,35 +579,62 @@ export default function HashReport({
 
         <div className="hr-grid">
           <div className="hr-card">
-            <div className="hr-label">CONSERVADOR</div>
-            <div className="hr-value green">WIDE</div>
+            <div className="hr-label">
+              CONSERVADOR
+            </div>
+
+            <div className="hr-value green">
+              WIDE
+            </div>
+
             <p>
-              Maior durabilidade de range e menor necessidade de gestão.
+              Maior durabilidade de range e menor
+              necessidade de gestão.
             </p>
           </div>
 
           <div className="hr-card">
-            <div className="hr-label">BALANCED</div>
-            <div className="hr-value cyan">MEDIUM</div>
+            <div className="hr-label">
+              BALANCED
+            </div>
+
+            <div className="hr-value cyan">
+              MEDIUM
+            </div>
+
             <p>
-              Equilíbrio entre eficiência de capital e durabilidade.
+              Equilíbrio entre eficiência de capital
+              e durabilidade.
             </p>
           </div>
 
           <div className="hr-card">
-            <div className="hr-label">CONCENTRATED</div>
-            <div className="hr-value red">HIGH RISK</div>
+            <div className="hr-label">
+              CONCENTRATED
+            </div>
+
+            <div className="hr-value red">
+              HIGH RISK
+            </div>
+
             <p>
-              Maior eficiência potencial, porém exige gestão frequente.
+              Maior eficiência potencial, porém exige
+              gestão frequente.
             </p>
           </div>
 
           <div className="hr-card">
-            <div className="hr-label">NEO MODE</div>
-            <div className="hr-value yellow">GRADUAL</div>
+            <div className="hr-label">
+              NEO MODE
+            </div>
+
+            <div className="hr-value yellow">
+              GRADUAL
+            </div>
+
             <p>
-              Evitar concentração excessiva em movimentos de alta
-              volatilidade.
+              Evitar concentração excessiva em
+              movimentos de alta volatilidade.
             </p>
           </div>
         </div>
@@ -528,10 +645,11 @@ export default function HashReport({
         <br />
         FONTES: COINGECKO · UNISWAP · THE GRAPH · POOL RADAR
         <br />
-        ESTE RELATÓRIO É EXCLUSIVAMENTE EDUCACIONAL E NÃO CONSTITUI
-        RECOMENDAÇÃO DE INVESTIMENTO.
+        ESTE RELATÓRIO É EXCLUSIVAMENTE EDUCACIONAL E NÃO
+        CONSTITUI RECOMENDAÇÃO DE INVESTIMENTO.
         <br />
-        MERCADOS DE CRIPTOATIVOS ENVOLVEM RISCO SUBSTANCIAL DE PERDA.
+        MERCADOS DE CRIPTOATIVOS ENVOLVEM RISCO SUBSTANCIAL
+        DE PERDA.
       </footer>
     </section>
   );
