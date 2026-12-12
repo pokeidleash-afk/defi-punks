@@ -19,11 +19,17 @@ export async function GET() {
 
     const query = `
       {
-        __schema {
-          queryType {
-            fields {
-              name
-            }
+        liquidityPools(
+          first: 10
+        ) {
+          id
+          name
+          symbol
+          totalValueLockedUSD
+          inputTokens {
+            id
+            symbol
+            name
           }
         }
       }
@@ -36,7 +42,7 @@ export async function GET() {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${apiKey}`,
+          Authorization: \`Bearer \${apiKey}\`,
         },
         body: JSON.stringify({
           query,
@@ -52,19 +58,16 @@ export async function GET() {
       protocol: "Uniswap V3",
       network: "Ethereum",
       status: response.ok ? "online" : "error",
-      queryFields:
-        data?.data?.__schema?.queryType?.fields?.map(
-          (field: any) => field.name
-        ) ?? [],
+      pools: data?.data?.liquidityPools ?? [],
       errors: data?.errors ?? null,
     });
   } catch (error) {
-    console.error("The Graph schema error:", error);
+    console.error("The Graph Uniswap error:", error);
 
     return NextResponse.json(
       {
         source: "The Graph",
-        error: "Não foi possível consultar o schema.",
+        error: "Não foi possível consultar as pools.",
       },
       { status: 500 }
     );
