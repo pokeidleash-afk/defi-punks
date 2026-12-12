@@ -43,11 +43,15 @@ export async function GET() {
     `;
 
     const response = await fetch(
-      \`https://gateway.thegraph.com/api/\${apiKey}/subgraphs/id/\${SUBGRAPH_ID}\`,
+      "https://gateway.thegraph.com/api/" +
+        apiKey +
+        "/subgraphs/id/" +
+        SUBGRAPH_ID,
       {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
+          Authorization: `Bearer ${apiKey}`,
         },
         body: JSON.stringify({
           query,
