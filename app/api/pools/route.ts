@@ -19,14 +19,8 @@ export async function GET() {
 
     const query = `
       {
-        liquidityPools(first: 10) {
-          id
-          name
-          symbol
-          totalValueLockedUSD
-          inputTokens {
-            id
-            symbol
+        __type(name: "LiquidityPool") {
+          fields {
             name
           }
         }
@@ -56,16 +50,19 @@ export async function GET() {
       protocol: "Uniswap V3",
       network: "Ethereum",
       status: response.ok ? "online" : "error",
-      pools: data?.data?.liquidityPools ?? [],
+      liquidityPoolFields:
+        data?.data?.__type?.fields?.map(
+          (field: any) => field.name
+        ) ?? [],
       errors: data?.errors ?? null,
     });
   } catch (error) {
-    console.error("The Graph Uniswap error:", error);
+    console.error("The Graph schema error:", error);
 
     return NextResponse.json(
       {
         source: "The Graph",
-        error: "Não foi possível consultar as pools.",
+        error: "Não foi possível consultar o schema.",
       },
       { status: 500 }
     );
