@@ -19,9 +19,7 @@ export async function GET() {
 
     const query = `
       {
-        liquidityPools(
-          first: 10
-        ) {
+        liquidityPools(first: 10) {
           id
           name
           symbol
@@ -42,7 +40,7 @@ export async function GET() {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Authorization: \`Bearer \${apiKey}\`,
+          Authorization: `Bearer ${apiKey}`,
         },
         body: JSON.stringify({
           query,
