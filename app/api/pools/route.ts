@@ -1,4 +1,3 @@
-```tsx
 import { NextResponse } from "next/server";
 
 const SUBGRAPHS = {
@@ -56,34 +55,25 @@ async function getPools(
   chainId: number,
   subgraphId: string
 ) {
-  const query = `
-    {
-      pools(
-        first: 50
-        orderBy: totalValueLockedUSD
-        orderDirection: desc
-      ) {
-        id
-        token0 {
-          id
-          symbol
-          name
-        }
-        token1 {
-          id
-          symbol
-          name
-        }
-        feeTier
-        liquidity
-        sqrtPrice
-        tick
-        volumeUSD
-        totalValueLockedUSD
-        txCount
-      }
-    }
-  `;
+  const query =
+    "{ " +
+    "pools(" +
+    "first: 50 " +
+    "orderBy: totalValueLockedUSD " +
+    "orderDirection: desc" +
+    ") {" +
+    "id " +
+    "token0 { id symbol name } " +
+    "token1 { id symbol name } " +
+    "feeTier " +
+    "liquidity " +
+    "sqrtPrice " +
+    "tick " +
+    "volumeUSD " +
+    "totalValueLockedUSD " +
+    "txCount" +
+    "} " +
+    "}";
 
   const response = await fetch(
     "https://gateway.thegraph.com/api/subgraphs/id/" +
@@ -92,9 +82,11 @@ async function getPools(
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        Authorization: `Bearer ${apiKey}`,
+        Authorization: "Bearer " + apiKey,
       },
-      body: JSON.stringify({ query }),
+      body: JSON.stringify({
+        query,
+      }),
       cache: "no-store",
     }
   );
@@ -109,7 +101,7 @@ async function getPools(
       pools: [],
       errors: data?.errors ?? [
         {
-          message: `Erro ao consultar o subgraph da ${network}.`,
+          message: "Erro ao consultar o subgraph da " + network + ".",
         },
       ],
     };
@@ -225,4 +217,3 @@ export async function GET() {
     );
   }
 }
-```
