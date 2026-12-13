@@ -1,3 +1,4 @@
+```tsx
 import { NextResponse } from "next/server";
 
 const SUBGRAPHS = {
@@ -6,6 +7,9 @@ const SUBGRAPHS = {
 
   arbitrum:
     "ASutmjBFWbiVV65YKiLZWdjEK9vD5VrEJa4vRgNiGqcx",
+
+  base:
+    "VmwKeqb22QsuM4AcCp8qTFg2dW7EXZNg16kGgXu6bBu",
 };
 
 const NETWORKS = [
@@ -162,6 +166,13 @@ export async function GET() {
       SUBGRAPHS.arbitrum
     );
 
+    const base = await getPools(
+      apiKey,
+      "Base",
+      8453,
+      SUBGRAPHS.base
+    );
+
     return NextResponse.json({
       source: "The Graph",
       protocol: "Uniswap V3",
@@ -170,13 +181,7 @@ export async function GET() {
       networks: [
         ethereum,
         arbitrum,
-
-        {
-          network: "Base",
-          chainId: 8453,
-          status: "pending_subgraph",
-          pools: [],
-        },
+        base,
 
         {
           network: "Unichain",
@@ -220,3 +225,4 @@ export async function GET() {
     );
   }
 }
+```
