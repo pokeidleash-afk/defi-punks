@@ -39,19 +39,24 @@ const NETWORKS = [
     chainId: 130,
   },
   {
-    key: "arc",
-    name: "Arc",
-    chainId: 5042,
-  },
-  {
     key: "polygon",
     name: "Polygon",
     chainId: 137,
   },
   {
-    key: "bnb",
-    name: "BNB Chain",
-    chainId: 56,
+    key: "arc",
+    name: "Arc",
+    chainId: 5042,
+  },
+  {
+    key: "robinhood",
+    name: "Robinhood",
+    chainId: 4663,
+  },
+  {
+    key: "hyperevm",
+    name: "HyperEVM",
+    chainId: 999,
   },
 ];
 
@@ -139,6 +144,100 @@ async function getPools(
   };
 }
 
+async function getProjectXPools() {
+  const apiKey = process.env.DEXPAPRIKA_API_KEY;
+
+  const headers: HeadersInit = {
+    accept: "application/json",
+  };
+
+  if (apiKey) {
+    headers["Authorization"] = apiKey;
+  }
+
+  const url =
+    "https://api.dexpaprika.com/networks/hyperevm/pools/search" +
+    "?dex_name=project_x" +
+    "&order_by=volume_usd_24h" +
+    "&sort=desc" +
+    "&limit=50";
+
+  const response = await fetch(url, {
+    method: "GET",
+    headers,
+    cache: "no-store",
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    return {
+      network: "HyperEVM",
+      chainId: 999,
+      dex: "Project X",
+      dexId: "project_x",
+      status: "error",
+      pools: [],
+      errors: [
+        {
+          message:
+            data?.message ||
+            data?.error ||
+            "Erro ao consultar as pools do Project X.",
+        },
+      ],
+    };
+  }
+
+  const pools = Array.isArray(data?.results)
+    ? data.results.map((pool: any) => ({
+        id: pool.id ?? null,
+        network: "HyperEVM",
+        chainId: 999,
+        dex: "Project X",
+        dexId: pool.dex_id ?? "project_x",
+        dexName: pool.dex_name ?? "Project X",
+        volume24hUsd:
+          typeof pool.volume_usd_24h === "number"
+            ? pool.volume_usd_24h
+            : null,
+        liquidityUsd:
+          typeof pool.liquidity_usd === "number"
+            ? pool.liquidity_usd
+            : null,
+        transactions24h:
+          typeof pool.transactions_24h === "number"
+            ? pool.transactions_24h
+            : null,
+        priceUsd:
+          typeof pool.price_usd === "number"
+            ? pool.price_usd
+            : null,
+        fee:
+          typeof pool.fee === "number"
+            ? pool.fee
+            : null,
+        createdAt: pool.created_at ?? null,
+        tokens: Array.isArray(pool.tokens)
+          ? pool.tokens
+          : [],
+      }))
+    : [];
+
+  return {
+    network: "HyperEVM",
+    chainId: 999,
+    dex: "Project X",
+    dexId: "project_x",
+    status: "online",
+    total: pools.length,
+    hasNextPage: data?.has_next_page ?? false,
+    nextCursor: data?.next_cursor ?? null,
+    pools,
+    errors: null,
+  };
+}
+
 export async function GET() {
   try {
     const apiKey = process.env.THE_GRAPH_API_KEY;
@@ -190,9 +289,10 @@ export async function GET() {
       SUBGRAPHS.polygon
     );
 
+    const projectX = await getProjectXPools();
+
     return NextResponse.json({
-      source: "The Graph",
-      protocol: "Uniswap V3",
+      source: "The Graph + DexPaprika",
 
       status: "online",
 
@@ -202,8 +302,9 @@ export async function GET() {
         base: base.status,
         unichain: unichain.status,
         polygon: polygon.status,
-        arc: "pending_subgraph",
-        bnb: "pending_subgraph",
+        arc: "pending_source",
+        robinhood: "pending_source",
+        projectX: projectX.status,
       },
 
       allowedNetworks: NETWORKS,
@@ -218,25 +319,26 @@ export async function GET() {
         {
           network: "Arc",
           chainId: 5042,
-          status: "pending_subgraph",
+          status: "pending_source",
           pools: [],
         },
 
         {
-          network: "BNB Chain",
-          chainId: 56,
-          status: "pending_subgraph",
+          network: "Robinhood",
+          chainId: 4663,
+          status: "pending_source",
           pools: [],
         },
+
+        projectX,
       ],
     });
   } catch (error) {
-    console.error("Uniswap pools error:", error);
+    console.error("Pool Radar error:", error);
 
     return NextResponse.json(
       {
-        source: "The Graph",
-        protocol: "Uniswap V3",
+        source: "The Graph + DexPaprika",
         status: "error",
         error: "Não foi possível consultar as pools.",
       },
