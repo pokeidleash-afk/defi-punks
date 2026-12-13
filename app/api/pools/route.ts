@@ -12,6 +12,9 @@ const SUBGRAPHS = {
 
   unichain:
     "57u1SNex2eyQULFpmSfzcpN87Yp3Q7cJeNKNWLAonSNn",
+
+  polygon:
+    "3hCPRGf4z88VC5rsBKU5AA9FBBq5nF3jbKJG7VZCbhjm",
 };
 
 const NETWORKS = [
@@ -180,6 +183,13 @@ export async function GET() {
       SUBGRAPHS.unichain
     );
 
+    const polygon = await getPools(
+      apiKey,
+      "Polygon",
+      137,
+      SUBGRAPHS.polygon
+    );
+
     return NextResponse.json({
       source: "The Graph",
       protocol: "Uniswap V3",
@@ -191,8 +201,8 @@ export async function GET() {
         arbitrum: arbitrum.status,
         base: base.status,
         unichain: unichain.status,
+        polygon: polygon.status,
         arc: "pending_subgraph",
-        polygon: "pending_subgraph",
         bnb: "pending_subgraph",
       },
 
@@ -203,17 +213,11 @@ export async function GET() {
         arbitrum,
         base,
         unichain,
+        polygon,
 
         {
           network: "Arc",
           chainId: 5042,
-          status: "pending_subgraph",
-          pools: [],
-        },
-
-        {
-          network: "Polygon",
-          chainId: 137,
           status: "pending_subgraph",
           pools: [],
         },
