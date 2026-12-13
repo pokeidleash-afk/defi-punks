@@ -58,6 +58,11 @@ const NETWORKS = [
     name: "HyperEVM",
     chainId: 999,
   },
+  {
+    key: "solana",
+    name: "Solana",
+    chainId: 101,
+  },
 ];
 
 async function getPools(
@@ -238,6 +243,127 @@ async function getProjectXPools() {
   };
 }
 
+async function getRaydiumPools() {
+  const url =
+    "https://api-v3.raydium.io/pools/info/list" +
+    "?poolType=all" +
+    "&poolSortField=liquidity" +
+    "&sortType=desc" +
+    "&pageSize=50" +
+    "&page=1";
+
+  const response = await fetch(url, {
+    method: "GET",
+    headers: {
+      accept: "application/json",
+    },
+    cache: "no-store",
+  });
+
+  const data = await response.json();
+
+  if (!response.ok || data?.success === false) {
+    return {
+      network: "Solana",
+      chainId: 101,
+      dex: "Raydium",
+      status: "error",
+      pools: [],
+      errors: [
+        {
+          message:
+            data?.msg ||
+            "Erro ao consultar as pools da Raydium.",
+        },
+      ],
+    };
+  }
+
+  const rawPools = Array.isArray(data?.data?.data)
+    ? data.data.data
+    : [];
+
+  const pools = rawPools.map((pool: any) => ({
+    id:
+      pool.id ??
+      pool.poolId ??
+      pool.lpMint ??
+      null,
+
+    network: "Solana",
+    chainId: 101,
+
+    dex: "Raydium",
+
+    type:
+      pool.type ??
+      pool.poolType ??
+      null,
+
+    token0: {
+      id:
+        pool.mintA?.address ??
+        pool.mintA ??
+        null,
+      symbol:
+        pool.mintA?.symbol ??
+        null,
+      name:
+        pool.mintA?.name ??
+        null,
+    },
+
+    token1: {
+      id:
+        pool.mintB?.address ??
+        pool.mintB ??
+        null,
+      symbol:
+        pool.mintB?.symbol ??
+        null,
+      name:
+        pool.mintB?.name ??
+        null,
+    },
+
+    liquidityUsd:
+      typeof pool.tvl === "number"
+        ? pool.tvl
+        : typeof pool.tvlUsd === "number"
+        ? pool.tvlUsd
+        : null,
+
+    volume24hUsd:
+      typeof pool.day?.volume === "number"
+        ? pool.day.volume
+        : typeof pool.volume24h === "number"
+        ? pool.volume24h
+        : null,
+
+    fee:
+      typeof pool.feeRate === "number"
+        ? pool.feeRate
+        : null,
+
+    apr:
+      typeof pool.day?.apr === "number"
+        ? pool.day.apr
+        : typeof pool.apr24h === "number"
+        ? pool.apr24h
+        : null,
+  }));
+
+  return {
+    network: "Solana",
+    chainId: 101,
+    dex: "Raydium",
+    status: "online",
+    total: pools.length,
+    pools,
+    errors: null,
+  };
+}
+
 export async function GET() {
   try {
     const apiKey = process.env.THE_GRAPH_API_KEY;
@@ -245,8 +371,7 @@ export async function GET() {
     if (!apiKey) {
       return NextResponse.json(
         {
-          source: "The Graph",
-          protocol: "Uniswap V3",
+          source: "The Graph + DexPaprika + Raydium",
           status: "error",
           error: "THE_GRAPH_API_KEY não configurada.",
         },
@@ -291,8 +416,10 @@ export async function GET() {
 
     const projectX = await getProjectXPools();
 
+    const raydium = await getRaydiumPools();
+
     return NextResponse.json({
-      source: "The Graph + DexPaprika",
+      source: "The Graph + DexPaprika + Raydium",
 
       status: "online",
 
@@ -302,9 +429,10 @@ export async function GET() {
         base: base.status,
         unichain: unichain.status,
         polygon: polygon.status,
+        projectX: projectX.status,
+        raydium: raydium.status,
         arc: "pending_source",
         robinhood: "pending_source",
-        projectX: projectX.status,
       },
 
       allowedNetworks: NETWORKS,
@@ -331,6 +459,7 @@ export async function GET() {
         },
 
         projectX,
+        raydium,
       ],
     });
   } catch (error) {
@@ -338,7 +467,7 @@ export async function GET() {
 
     return NextResponse.json(
       {
-        source: "The Graph + DexPaprika",
+        source: "The Graph + DexPaprika + Raydium",
         status: "error",
         error: "Não foi possível consultar as pools.",
       },
