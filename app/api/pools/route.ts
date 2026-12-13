@@ -101,7 +101,10 @@ async function getPools(
       pools: [],
       errors: data?.errors ?? [
         {
-          message: "Erro ao consultar o subgraph da " + network + ".",
+          message:
+            "Erro ao consultar o subgraph da " +
+            network +
+            ".",
         },
       ],
     };
@@ -138,6 +141,8 @@ export async function GET() {
       return NextResponse.json(
         {
           source: "The Graph",
+          protocol: "Uniswap V3",
+          status: "error",
           error: "THE_GRAPH_API_KEY não configurada.",
         },
         { status: 500 }
@@ -168,6 +173,19 @@ export async function GET() {
     return NextResponse.json({
       source: "The Graph",
       protocol: "Uniswap V3",
+
+      status: "online",
+
+      summary: {
+        ethereum: ethereum.status,
+        arbitrum: arbitrum.status,
+        base: base.status,
+        unichain: "pending_subgraph",
+        arc: "pending_subgraph",
+        polygon: "pending_subgraph",
+        bnb: "pending_subgraph",
+      },
+
       allowedNetworks: NETWORKS,
 
       networks: [
@@ -211,6 +229,7 @@ export async function GET() {
       {
         source: "The Graph",
         protocol: "Uniswap V3",
+        status: "error",
         error: "Não foi possível consultar as pools.",
       },
       { status: 500 }
