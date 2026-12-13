@@ -36,7 +36,7 @@ const XSTOCK_SYMBOLS = new Set([
   "TSLAx",
   "MSTRx",
   "CRCLx",
-  "SPCx",
+  "SPCXx",
   "AAPLx",
   "AMZNx",
   "GOOGLx",
@@ -561,6 +561,175 @@ async function getMeteoraPools() {
   };
 }
 
+async function getOrcaPools() {
+  const url =
+    "https://api.orca.so/v2/solana/pools" +
+    "?limit=100";
+
+  const response = await fetch(url, {
+    method: "GET",
+    headers: {
+      accept: "application/json",
+    },
+    cache: "no-store",
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    return {
+      network: "Solana",
+      chainId: 101,
+      dex: "Orca",
+      status: "error",
+      pools: [],
+      xStocks: [],
+      errors: [
+        {
+          message:
+            data?.message ||
+            data?.error ||
+            "Erro ao consultar as pools da Orca.",
+        },
+      ],
+    };
+  }
+
+  const rawPools = Array.isArray(data)
+    ? data
+    : Array.isArray(data?.data)
+    ? data.data
+    : Array.isArray(data?.pools)
+    ? data.pools
+    : [];
+
+  const pools = rawPools.map((pool: any) => {
+    const token0 =
+      pool.tokenA ??
+      pool.token_a ??
+      pool.token0 ??
+      {};
+
+    const token1 =
+      pool.tokenB ??
+      pool.token_b ??
+      pool.token1 ??
+      {};
+
+    const token0Data = {
+      id:
+        token0.mint ??
+        token0.address ??
+        token0.id ??
+        null,
+
+      symbol:
+        token0.symbol ??
+        null,
+
+      name:
+        token0.name ??
+        null,
+    };
+
+    const token1Data = {
+      id:
+        token1.mint ??
+        token1.address ??
+        token1.id ??
+        null,
+
+      symbol:
+        token1.symbol ??
+        null,
+
+      name:
+        token1.name ??
+        null,
+    };
+
+    const xStock =
+      isXStockSymbol(token0Data.symbol) ||
+      isXStockSymbol(token1Data.symbol);
+
+    return {
+      id:
+        pool.address ??
+        pool.poolAddress ??
+        pool.id ??
+        null,
+
+      network: "Solana",
+      chainId: 101,
+
+      dex: "Orca",
+
+      type:
+        pool.type ??
+        pool.poolType ??
+        "Whirlpool",
+
+      token0: token0Data,
+      token1: token1Data,
+
+      fee:
+        Number(
+          pool.feeRate ??
+          pool.fee_rate ??
+          pool.feeTier ??
+          0
+        ) || null,
+
+      liquidityUsd:
+        Number(
+          pool.tvlUsdc ??
+          pool.tvlUSD ??
+          pool.tvl ??
+          pool.liquidityUsd ??
+          0
+        ) || null,
+
+      volume24hUsd:
+        Number(
+          pool.volume24hUsdc ??
+          pool.volume24hUsd ??
+          pool.volume24h ??
+          0
+        ) || null,
+
+      fees24hUsd:
+        Number(
+          pool.fees24hUsdc ??
+          pool.fees24hUsd ??
+          pool.fees24h ??
+          0
+        ) || null,
+
+      category: xStock
+        ? "xStocks"
+        : "General",
+
+      isXStock: xStock,
+    };
+  });
+
+  const xStocks = pools.filter(
+    (pool: any) => pool.isXStock === true
+  );
+
+  return {
+    network: "Solana",
+    chainId: 101,
+    dex: "Orca",
+    status: "online",
+    total: pools.length,
+    xStocksTotal: xStocks.length,
+    pools,
+    xStocks,
+    errors: null,
+  };
+}
+
 export async function GET() {
   try {
     const apiKey = process.env.THE_GRAPH_API_KEY;
@@ -569,7 +738,7 @@ export async function GET() {
       return NextResponse.json(
         {
           source:
-            "The Graph + DexPaprika + Raydium + Meteora",
+            "The Graph + DexPaprika + Raydium + Meteora + Orca",
           status: "error",
           error:
             "THE_GRAPH_API_KEY não configurada.",
@@ -619,9 +788,11 @@ export async function GET() {
 
     const meteora = await getMeteoraPools();
 
+    const orca = await getOrcaPools();
+
     return NextResponse.json({
       source:
-        "The Graph + DexPaprika + Raydium + Meteora",
+        "The Graph + DexPaprika + Raydium + Meteora + Orca",
 
       status: "online",
 
@@ -646,9 +817,14 @@ export async function GET() {
             ? meteora.xStocksTotal
             : 0,
 
+        orca: orca.status,
+        orcaXStocks:
+          orca.status === "online"
+            ? orca.xStocksTotal
+            : 0,
+
         arc: "pending_source",
         robinhood: "pending_source",
-        orca: "pending_source",
       },
 
       allowedNetworks: NETWORKS,
@@ -680,13 +856,7 @@ export async function GET() {
 
         meteora,
 
-        {
-          network: "Solana",
-          chainId: 101,
-          dex: "Orca",
-          status: "pending_source",
-          pools: [],
-        },
+        orca,
       ],
     });
   } catch (error) {
@@ -695,7 +865,7 @@ export async function GET() {
     return NextResponse.json(
       {
         source:
-          "The Graph + DexPaprika + Raydium + Meteora",
+          "The Graph + DexPaprika + Raydium + Meteora + Orca",
         status: "error",
         error:
           "Não foi possível consultar as pools.",
