@@ -36,7 +36,7 @@ const XSTOCK_SYMBOLS = new Set([
   "TSLAx",
   "MSTRx",
   "CRCLx",
-  "SPCXx",
+  "SPCx",
   "AAPLx",
   "AMZNx",
   "GOOGLx",
@@ -61,27 +61,6 @@ function isXStockSymbol(symbol: unknown) {
     XSTOCK_SYMBOLS.has(value) ||
     XSTOCK_SYMBOLS.has(value.toUpperCase()) ||
     value.endsWith("x")
-  );
-}
-
-function isXStockPool(pool: any) {
-  const symbol0 =
-    pool?.mintA?.symbol ??
-    pool?.mintA?.name ??
-    pool?.token0?.symbol ??
-    pool?.token0?.name ??
-    null;
-
-  const symbol1 =
-    pool?.mintB?.symbol ??
-    pool?.mintB?.name ??
-    pool?.token1?.symbol ??
-    pool?.token1?.name ??
-    null;
-
-  return (
-    isXStockSymbol(symbol0) ||
-    isXStockSymbol(symbol1)
   );
 }
 
@@ -415,6 +394,173 @@ async function getRaydiumPools() {
   };
 }
 
+async function getMeteoraPools() {
+  const url =
+    "https://dlmm.datapi.meteora.ag/pools" +
+    "?page=1" +
+    "&limit=100";
+
+  const response = await fetch(url, {
+    method: "GET",
+    headers: {
+      accept: "application/json",
+    },
+    cache: "no-store",
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    return {
+      network: "Solana",
+      chainId: 101,
+      dex: "Meteora",
+      status: "error",
+      pools: [],
+      xStocks: [],
+      errors: [
+        {
+          message:
+            data?.message ||
+            data?.error ||
+            "Erro ao consultar as pools da Meteora.",
+        },
+      ],
+    };
+  }
+
+  const rawPools = Array.isArray(data)
+    ? data
+    : Array.isArray(data?.data)
+    ? data.data
+    : Array.isArray(data?.pools)
+    ? data.pools
+    : [];
+
+  const pools = rawPools.map((pool: any) => {
+    const token0 = {
+      id:
+        pool.token_x?.address ??
+        pool.tokenX?.address ??
+        pool.token_x ??
+        pool.tokenX ??
+        pool.mint_x ??
+        null,
+
+      symbol:
+        pool.token_x?.symbol ??
+        pool.tokenX?.symbol ??
+        null,
+
+      name:
+        pool.token_x?.name ??
+        pool.tokenX?.name ??
+        null,
+    };
+
+    const token1 = {
+      id:
+        pool.token_y?.address ??
+        pool.tokenY?.address ??
+        pool.token_y ??
+        pool.tokenY ??
+        pool.mint_y ??
+        null,
+
+      symbol:
+        pool.token_y?.symbol ??
+        pool.tokenY?.symbol ??
+        null,
+
+      name:
+        pool.token_y?.name ??
+        pool.tokenY?.name ??
+        null,
+    };
+
+    const xStock =
+      isXStockSymbol(token0.symbol) ||
+      isXStockSymbol(token1.symbol);
+
+    return {
+      id:
+        pool.address ??
+        pool.pool_address ??
+        pool.poolAddress ??
+        pool.id ??
+        null,
+
+      network: "Solana",
+      chainId: 101,
+
+      dex: "Meteora",
+
+      type:
+        pool.pool_type ??
+        pool.poolType ??
+        "DLMM",
+
+      token0,
+      token1,
+
+      liquidityUsd:
+        Number(
+          pool.liquidity ??
+          pool.liquidity_usd ??
+          pool.liquidityUsd ??
+          0
+        ) || null,
+
+      volume24hUsd:
+        Number(
+          pool.trade_volume_24h ??
+          pool.volume_24h ??
+          pool.volume24h ??
+          pool.volume_usd_24h ??
+          0
+        ) || null,
+
+      fees24hUsd:
+        Number(
+          pool.fees_24h ??
+          pool.fees24h ??
+          pool.fee_24h ??
+          0
+        ) || null,
+
+      fee:
+        Number(
+          pool.total_fee_rate ??
+          pool.fee_rate ??
+          pool.feeRate ??
+          0
+        ) || null,
+
+      category: xStock
+        ? "xStocks"
+        : "General",
+
+      isXStock: xStock,
+    };
+  });
+
+  const xStocks = pools.filter(
+    (pool: any) => pool.isXStock === true
+  );
+
+  return {
+    network: "Solana",
+    chainId: 101,
+    dex: "Meteora",
+    status: "online",
+    total: pools.length,
+    xStocksTotal: xStocks.length,
+    pools,
+    xStocks,
+    errors: null,
+  };
+}
+
 export async function GET() {
   try {
     const apiKey = process.env.THE_GRAPH_API_KEY;
@@ -423,7 +569,7 @@ export async function GET() {
       return NextResponse.json(
         {
           source:
-            "The Graph + DexPaprika + Raydium",
+            "The Graph + DexPaprika + Raydium + Meteora",
           status: "error",
           error:
             "THE_GRAPH_API_KEY não configurada.",
@@ -471,9 +617,11 @@ export async function GET() {
 
     const raydium = await getRaydiumPools();
 
+    const meteora = await getMeteoraPools();
+
     return NextResponse.json({
       source:
-        "The Graph + DexPaprika + Raydium",
+        "The Graph + DexPaprika + Raydium + Meteora",
 
       status: "online",
 
@@ -483,15 +631,23 @@ export async function GET() {
         base: base.status,
         unichain: unichain.status,
         polygon: polygon.status,
+
         projectX: projectX.status,
+
         raydium: raydium.status,
         raydiumXStocks:
           raydium.status === "online"
             ? raydium.xStocksTotal
             : 0,
+
+        meteora: meteora.status,
+        meteoraXStocks:
+          meteora.status === "online"
+            ? meteora.xStocksTotal
+            : 0,
+
         arc: "pending_source",
         robinhood: "pending_source",
-        meteora: "pending_source",
         orca: "pending_source",
       },
 
@@ -522,13 +678,7 @@ export async function GET() {
 
         raydium,
 
-        {
-          network: "Solana",
-          chainId: 101,
-          dex: "Meteora",
-          status: "pending_source",
-          pools: [],
-        },
+        meteora,
 
         {
           network: "Solana",
@@ -545,7 +695,7 @@ export async function GET() {
     return NextResponse.json(
       {
         source:
-          "The Graph + DexPaprika + Raydium",
+          "The Graph + DexPaprika + Raydium + Meteora",
         status: "error",
         error:
           "Não foi possível consultar as pools.",
