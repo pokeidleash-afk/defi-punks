@@ -18,52 +18,72 @@ const SUBGRAPHS = {
 };
 
 const NETWORKS = [
-  {
-    key: "ethereum",
-    name: "Ethereum",
-    chainId: 1,
-  },
-  {
-    key: "arbitrum",
-    name: "Arbitrum",
-    chainId: 42161,
-  },
-  {
-    key: "base",
-    name: "Base",
-    chainId: 8453,
-  },
-  {
-    key: "unichain",
-    name: "Unichain",
-    chainId: 130,
-  },
-  {
-    key: "polygon",
-    name: "Polygon",
-    chainId: 137,
-  },
-  {
-    key: "arc",
-    name: "Arc",
-    chainId: 5042,
-  },
-  {
-    key: "robinhood",
-    name: "Robinhood",
-    chainId: 4663,
-  },
-  {
-    key: "hyperevm",
-    name: "HyperEVM",
-    chainId: 999,
-  },
-  {
-    key: "solana",
-    name: "Solana",
-    chainId: 101,
-  },
+  { key: "ethereum", name: "Ethereum", chainId: 1 },
+  { key: "arbitrum", name: "Arbitrum", chainId: 42161 },
+  { key: "base", name: "Base", chainId: 8453 },
+  { key: "unichain", name: "Unichain", chainId: 130 },
+  { key: "polygon", name: "Polygon", chainId: 137 },
+  { key: "arc", name: "Arc", chainId: 5042 },
+  { key: "robinhood", name: "Robinhood", chainId: 4663 },
+  { key: "hyperevm", name: "HyperEVM", chainId: 999 },
+  { key: "solana", name: "Solana", chainId: 101 },
 ];
+
+const XSTOCK_SYMBOLS = new Set([
+  "SPYx",
+  "QQQx",
+  "NVDAx",
+  "TSLAx",
+  "MSTRx",
+  "CRCLx",
+  "SPCXx",
+  "AAPLx",
+  "AMZNx",
+  "GOOGLx",
+  "METAx",
+  "MSFTx",
+  "COINx",
+  "HOODx",
+  "NFLXx",
+  "PLTRx",
+  "AVGOx",
+  "BRK.Bx",
+  "GLDx",
+  "IBITx",
+]);
+
+function isXStockSymbol(symbol: unknown) {
+  if (!symbol) return false;
+
+  const value = String(symbol);
+
+  return (
+    XSTOCK_SYMBOLS.has(value) ||
+    XSTOCK_SYMBOLS.has(value.toUpperCase()) ||
+    value.endsWith("x")
+  );
+}
+
+function isXStockPool(pool: any) {
+  const symbol0 =
+    pool?.mintA?.symbol ??
+    pool?.mintA?.name ??
+    pool?.token0?.symbol ??
+    pool?.token0?.name ??
+    null;
+
+  const symbol1 =
+    pool?.mintB?.symbol ??
+    pool?.mintB?.name ??
+    pool?.token1?.symbol ??
+    pool?.token1?.name ??
+    null;
+
+  return (
+    isXStockSymbol(symbol0) ||
+    isXStockSymbol(symbol1)
+  );
+}
 
 async function getPools(
   apiKey: string,
@@ -87,7 +107,7 @@ async function getPools(
     "tick " +
     "volumeUSD " +
     "totalValueLockedUSD " +
-    "txCount" +
+    "txCount " +
     "} " +
     "}";
 
@@ -135,6 +155,7 @@ async function getPools(
         id: pool.id,
         network,
         chainId,
+        dex: "Uniswap V3",
         token0: pool.token0,
         token1: pool.token1,
         feeTier: pool.feeTier,
@@ -142,7 +163,8 @@ async function getPools(
         sqrtPrice: pool.sqrtPrice,
         tick: pool.tick,
         volumeUSD: pool.volumeUSD,
-        totalValueLockedUSD: pool.totalValueLockedUSD,
+        totalValueLockedUSD:
+          pool.totalValueLockedUSD,
         txCount: pool.txCount,
       })) ?? [],
     errors: null,
@@ -249,7 +271,7 @@ async function getRaydiumPools() {
     "?poolType=all" +
     "&poolSortField=liquidity" +
     "&sortType=desc" +
-    "&pageSize=50" +
+    "&pageSize=100" +
     "&page=1";
 
   const response = await fetch(url, {
@@ -269,6 +291,7 @@ async function getRaydiumPools() {
       dex: "Raydium",
       status: "error",
       pools: [],
+      xStocks: [],
       errors: [
         {
           message:
@@ -283,24 +306,8 @@ async function getRaydiumPools() {
     ? data.data.data
     : [];
 
-  const pools = rawPools.map((pool: any) => ({
-    id:
-      pool.id ??
-      pool.poolId ??
-      pool.lpMint ??
-      null,
-
-    network: "Solana",
-    chainId: 101,
-
-    dex: "Raydium",
-
-    type:
-      pool.type ??
-      pool.poolType ??
-      null,
-
-    token0: {
+  const pools = rawPools.map((pool: any) => {
+    const token0 = {
       id:
         pool.mintA?.address ??
         pool.mintA ??
@@ -311,9 +318,9 @@ async function getRaydiumPools() {
       name:
         pool.mintA?.name ??
         null,
-    },
+    };
 
-    token1: {
+    const token1 = {
       id:
         pool.mintB?.address ??
         pool.mintB ??
@@ -324,34 +331,76 @@ async function getRaydiumPools() {
       name:
         pool.mintB?.name ??
         null,
-    },
+    };
 
-    liquidityUsd:
-      typeof pool.tvl === "number"
-        ? pool.tvl
-        : typeof pool.tvlUsd === "number"
-        ? pool.tvlUsd
-        : null,
+    const xStock =
+      isXStockSymbol(token0.symbol) ||
+      isXStockSymbol(token1.symbol);
 
-    volume24hUsd:
-      typeof pool.day?.volume === "number"
-        ? pool.day.volume
-        : typeof pool.volume24h === "number"
-        ? pool.volume24h
-        : null,
+    return {
+      id:
+        pool.id ??
+        pool.poolId ??
+        pool.lpMint ??
+        null,
 
-    fee:
-      typeof pool.feeRate === "number"
-        ? pool.feeRate
-        : null,
+      network: "Solana",
+      chainId: 101,
 
-    apr:
-      typeof pool.day?.apr === "number"
-        ? pool.day.apr
-        : typeof pool.apr24h === "number"
-        ? pool.apr24h
-        : null,
-  }));
+      dex: "Raydium",
+
+      type:
+        pool.type ??
+        pool.poolType ??
+        null,
+
+      token0,
+      token1,
+
+      liquidityUsd:
+        typeof pool.tvl === "number"
+          ? pool.tvl
+          : typeof pool.tvlUsd === "number"
+          ? pool.tvlUsd
+          : null,
+
+      volume24hUsd:
+        typeof pool.day?.volume === "number"
+          ? pool.day.volume
+          : typeof pool.volume24h === "number"
+          ? pool.volume24h
+          : null,
+
+      fees24hUsd:
+        typeof pool.day?.volumeFee === "number"
+          ? pool.day.volumeFee
+          : typeof pool.day?.fees === "number"
+          ? pool.day.fees
+          : null,
+
+      fee:
+        typeof pool.feeRate === "number"
+          ? pool.feeRate
+          : null,
+
+      apr:
+        typeof pool.day?.apr === "number"
+          ? pool.day.apr
+          : typeof pool.apr24h === "number"
+          ? pool.apr24h
+          : null,
+
+      category: xStock
+        ? "xStocks"
+        : "General",
+
+      isXStock: xStock,
+    };
+  });
+
+  const xStocks = pools.filter(
+    (pool: any) => pool.isXStock === true
+  );
 
   return {
     network: "Solana",
@@ -359,7 +408,9 @@ async function getRaydiumPools() {
     dex: "Raydium",
     status: "online",
     total: pools.length,
+    xStocksTotal: xStocks.length,
     pools,
+    xStocks,
     errors: null,
   };
 }
@@ -371,9 +422,11 @@ export async function GET() {
     if (!apiKey) {
       return NextResponse.json(
         {
-          source: "The Graph + DexPaprika + Raydium",
+          source:
+            "The Graph + DexPaprika + Raydium",
           status: "error",
-          error: "THE_GRAPH_API_KEY não configurada.",
+          error:
+            "THE_GRAPH_API_KEY não configurada.",
         },
         { status: 500 }
       );
@@ -419,7 +472,8 @@ export async function GET() {
     const raydium = await getRaydiumPools();
 
     return NextResponse.json({
-      source: "The Graph + DexPaprika + Raydium",
+      source:
+        "The Graph + DexPaprika + Raydium",
 
       status: "online",
 
@@ -431,8 +485,14 @@ export async function GET() {
         polygon: polygon.status,
         projectX: projectX.status,
         raydium: raydium.status,
+        raydiumXStocks:
+          raydium.status === "online"
+            ? raydium.xStocksTotal
+            : 0,
         arc: "pending_source",
         robinhood: "pending_source",
+        meteora: "pending_source",
+        orca: "pending_source",
       },
 
       allowedNetworks: NETWORKS,
@@ -459,7 +519,24 @@ export async function GET() {
         },
 
         projectX,
+
         raydium,
+
+        {
+          network: "Solana",
+          chainId: 101,
+          dex: "Meteora",
+          status: "pending_source",
+          pools: [],
+        },
+
+        {
+          network: "Solana",
+          chainId: 101,
+          dex: "Orca",
+          status: "pending_source",
+          pools: [],
+        },
       ],
     });
   } catch (error) {
@@ -467,9 +544,11 @@ export async function GET() {
 
     return NextResponse.json(
       {
-        source: "The Graph + DexPaprika + Raydium",
+        source:
+          "The Graph + DexPaprika + Raydium",
         status: "error",
-        error: "Não foi possível consultar as pools.",
+        error:
+          "Não foi possível consultar as pools.",
       },
       { status: 500 }
     );
