@@ -8,15 +8,59 @@ type NetworkConfig = {
 };
 
 const NETWORKS: NetworkConfig[] = [
-  { key: "ethereum", name: "Ethereum", chainId: 1, dex: "Uniswap V3" },
-  { key: "arbitrum", name: "Arbitrum", chainId: 42161, dex: "Uniswap V3" },
-  { key: "base", name: "Base", chainId: 8453, dex: "Uniswap V3" },
-  { key: "unichain", name: "Unichain", chainId: 130, dex: "Uniswap V3" },
-  { key: "polygon", name: "Polygon", chainId: 137, dex: "Uniswap V3" },
-  { key: "robinhood", name: "Robinhood", chainId: 4663, dex: "Uniswap V3" },
-  { key: "arc", name: "Arc", chainId: 5042, dex: "Uniswap V3" },
-  { key: "hyperevm", name: "HyperEVM", chainId: 999, dex: "Project X" },
-  { key: "solana", name: "Solana", chainId: 101 },
+  {
+    key: "ethereum",
+    name: "Ethereum",
+    chainId: 1,
+    dex: "Uniswap V3",
+  },
+  {
+    key: "arbitrum",
+    name: "Arbitrum",
+    chainId: 42161,
+    dex: "Uniswap V3",
+  },
+  {
+    key: "base",
+    name: "Base",
+    chainId: 8453,
+    dex: "Uniswap V3",
+  },
+  {
+    key: "unichain",
+    name: "Unichain",
+    chainId: 130,
+    dex: "Uniswap V3",
+  },
+  {
+    key: "polygon",
+    name: "Polygon",
+    chainId: 137,
+    dex: "Uniswap V3",
+  },
+  {
+    key: "robinhood",
+    name: "Robinhood",
+    chainId: 4663,
+    dex: "Uniswap V3",
+  },
+  {
+    key: "arc",
+    name: "Arc",
+    chainId: 5042,
+    dex: "Uniswap V3",
+  },
+  {
+    key: "hyperevm",
+    name: "HyperEVM",
+    chainId: 999,
+    dex: "Project X",
+  },
+  {
+    key: "solana",
+    name: "Solana",
+    chainId: 101,
+  },
 ];
 
 const XSTOCK_SYMBOLS = new Set([
@@ -43,13 +87,18 @@ const XSTOCK_SYMBOLS = new Set([
 ]);
 
 function isXStock(symbol: any) {
-  if (!symbol) return false;
+  if (!symbol) {
+    return false;
+  }
 
   const value = String(symbol)
     .trim()
     .toUpperCase();
 
-  return XSTOCK_SYMBOLS.has(value) || value.endsWith("X");
+  return (
+    XSTOCK_SYMBOLS.has(value) ||
+    value.endsWith("X")
+  );
 }
 
 function numberOrNull(value: any) {
@@ -66,7 +115,7 @@ function normalizePool(
   pool: any,
   network: string,
   chainId: number,
-  dex: string
+  defaultDex: string
 ) {
   const tokens = Array.isArray(pool?.tokens)
     ? pool.tokens
@@ -118,9 +167,14 @@ function normalizePool(
       ? volume24hUsd / liquidityUsd
       : null;
 
-  const isXStockPool =
+  const xStock =
     isXStock(symbol0) ||
     isXStock(symbol1);
+
+  const dex =
+    pool?.dex_name ??
+    pool?.dex_id ??
+    defaultDex;
 
   return {
     ...pool,
@@ -147,8 +201,8 @@ function normalizePool(
 
     volTvl,
 
-    isXStock: isXStockPool,
-    category: isXStockPool
+    isXStock: xStock,
+    category: xStock
       ? "xStocks"
       : "General",
   };
@@ -169,7 +223,11 @@ function errorResult(
     pools: [],
     xStocks: [],
     xStocksTotal: 0,
-    errors: [{ message }],
+    errors: [
+      {
+        message,
+      },
+    ],
   };
 }
 
@@ -191,7 +249,11 @@ async function getDexPaprikaPools(
       "volume_usd_24h"
     );
 
-    params.set("sort", "desc");
+    params.set(
+      "sort",
+      "desc"
+    );
+
     params.set(
       "limit",
       String(limit)
@@ -205,7 +267,10 @@ async function getDexPaprikaPools(
     }
 
     const url =
-      `https://api.dexpaprika.com/networks/${networkKey}/pools/search?${params.toString()}`;
+      "https://api.dexpaprika.com/networks/" +
+      networkKey +
+      "/pools/search?" +
+      params.toString();
 
     const headers: HeadersInit = {
       accept: "application/json",
@@ -224,7 +289,8 @@ async function getDexPaprikaPools(
       }
     );
 
-    const data = await response.json();
+    const data =
+      await response.json();
 
     if (!response.ok) {
       return errorResult(
@@ -232,7 +298,7 @@ async function getDexPaprikaPools(
         chainId,
         dexName ?? "DEX",
         data?.message ??
-          "Erro ao consultar DexPaprika."
+          "DexPaprika request failed."
       );
     }
 
@@ -249,25 +315,21 @@ async function getDexPaprikaPools(
           pool,
           networkName,
           chainId,
-          pool?.dex_name ??
-            pool?.dex_id ??
-            dexName ??
-            "DEX"
+          dexName ?? "DEX"
         )
     );
 
     const xStocks =
       pools.filter(
         (pool: any) =>
-          pool.isXStock
+          pool.isXStock === true
       );
 
     return {
       network: networkName,
       chainId,
       dex:
-        dexName ??
-        "DEX",
+        dexName ?? "DEX",
       dexId:
         dexName ?? null,
       status: "online",
@@ -286,7 +348,8 @@ async function getDexPaprikaPools(
     };
   } catch (error) {
     console.error(
-      `DexPaprika ${networkName}:`,
+      "DexPaprika error:",
+      networkName,
       error
     );
 
@@ -294,7 +357,7 @@ async function getDexPaprikaPools(
       networkName,
       chainId,
       dexName ?? "DEX",
-      "Falha de conexão com DexPaprika."
+      "DexPaprika connection failed."
     );
   }
 }
@@ -322,6 +385,7 @@ export async function GET() {
       robinhood,
       arc,
       hyperEvm,
+      solana,
       raydium,
       meteora,
       orca,
@@ -390,6 +454,14 @@ export async function GET() {
         100
       ),
 
+      getDexPaprikaPools(
+        "solana",
+        "Solana",
+        101,
+        undefined,
+        100
+      ),
+
       getSolanaDex(
         "raydium"
       ),
@@ -412,26 +484,30 @@ export async function GET() {
       robinhood,
       arc,
       hyperEvm,
+      solana,
       raydium,
       meteora,
       orca,
     ];
 
-    const pools = networks.flatMap(
-      (network: any) =>
-        Array.isArray(network?.pools)
-          ? network.pools
-          : []
-    );
+    const pools =
+      networks.flatMap(
+        (network: any) =>
+          Array.isArray(
+            network?.pools
+          )
+            ? network.pools
+            : []
+      );
 
-    const xStocks = pools.filter(
-      (pool: any) =>
-        pool?.isXStock
-    );
+    const xStocks =
+      pools.filter(
+        (pool: any) =>
+          pool?.isXStock === true
+      );
 
     return NextResponse.json({
-      source:
-        "DexPaprika",
+      source: "DexPaprika",
 
       status: "online",
 
@@ -485,6 +561,11 @@ export async function GET() {
         hyperEvmPools:
           hyperEvm.total,
 
+        solana:
+          solana.status,
+        solanaPools:
+          solana.total,
+
         raydium:
           raydium.status,
         raydiumPools:
@@ -520,5 +601,11 @@ export async function GET() {
     return NextResponse.json(
       {
         status: "error",
-        error:
-          "Não
+        error: "Pool Radar error.",
+      },
+      {
+        status: 500,
+      }
+    );
+  }
+}
