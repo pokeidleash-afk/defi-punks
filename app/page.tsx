@@ -49,10 +49,13 @@ type Pool = {
   dex?: string;
   network?: string;
   feeTier?: number | string;
-  totalValueLockedUSD?: number | string;
-  tvl?: number | string;
-  volumeUSD?: number | string;
-  volume24h?: number | string;
+  totalValueLockedUSD?: number | string | null;
+  tvl?: number | string | null;
+  liquidityUsd?: number | string | null;
+  volumeUSD?: number | string | null;
+  volume24h?: number | string | null;
+  volume24hUsd?: number | string | null;
+  volTvl?: number | null;
 };
 
 function money(value: number | null | undefined) {
@@ -112,6 +115,7 @@ function poolName(pool: Pool) {
 
 function poolTvl(pool: Pool) {
   const value =
+    pool.liquidityUsd ??
     pool.tvl ??
     pool.totalValueLockedUSD ??
     null;
@@ -123,6 +127,7 @@ function poolTvl(pool: Pool) {
 
 function poolVolume(pool: Pool) {
   const value =
+    pool.volume24hUsd ??
     pool.volume24h ??
     pool.volumeUSD ??
     null;
@@ -133,10 +138,26 @@ function poolVolume(pool: Pool) {
 }
 
 function poolVolumeTvl(pool: Pool) {
+  const apiRatio = Number(pool.volTvl);
+
+  if (
+    Number.isFinite(apiRatio) &&
+    apiRatio >= 0
+  ) {
+    return apiRatio;
+  }
+
   const tvl = poolTvl(pool);
   const volume = poolVolume(pool);
 
-  if (!tvl || volume == null) return null;
+  if (
+    tvl == null ||
+    tvl <= 0 ||
+    volume == null ||
+    volume < 0
+  ) {
+    return null;
+  }
 
   return volume / tvl;
 }
@@ -231,20 +252,45 @@ export default function Home() {
             );
 
           const tvl =
+            pool?.liquidityUsd ??
             pool?.tvl ??
             pool?.totalValueLockedUSD ??
             pool?.totalValueLocked ??
             pool?.liquidityUSD ??
             pool?.totalValueLockedUsd ??
+            pool?.tvlUsd ??
+            pool?.tvlUSD ??
             null;
 
           const volume24h =
+            pool?.volume24hUsd ??
             pool?.volume24h ??
             pool?.volume24hUSD ??
             pool?.volumeUSD24h ??
             pool?.volumeUSD ??
+            pool?.volume_usd_24h ??
             pool?.volume ??
             null;
+
+          const tvlNumber =
+            Number(tvl);
+
+          const volumeNumber =
+            Number(volume24h);
+
+          const ratioFromApi =
+            Number(pool?.volTvl);
+
+          const computedVolTvl =
+            Number.isFinite(ratioFromApi) &&
+            ratioFromApi >= 0
+              ? ratioFromApi
+              : Number.isFinite(tvlNumber) &&
+                tvlNumber > 0 &&
+                Number.isFinite(volumeNumber) &&
+                volumeNumber >= 0
+              ? volumeNumber / tvlNumber
+              : null;
 
           return {
             id:
@@ -306,11 +352,20 @@ export default function Home() {
 
             tvl,
 
+            liquidityUsd:
+              tvl,
+
             volumeUSD:
               pool?.volumeUSD ??
               volume24h,
 
             volume24h,
+
+            volume24hUsd:
+              volume24h,
+
+            volTvl:
+              computedVolTvl,
           };
         });
 
