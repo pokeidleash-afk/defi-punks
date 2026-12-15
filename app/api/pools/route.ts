@@ -44,10 +44,14 @@ function addVolTvl(pool: any) {
   );
 
   const validVolume =
-    Number.isFinite(volume) && volume >= 0 ? volume : null;
+    Number.isFinite(volume) && volume >= 0
+      ? volume
+      : null;
 
   const validTvl =
-    Number.isFinite(tvl) && tvl > 0 ? tvl : null;
+    Number.isFinite(tvl) && tvl > 0
+      ? tvl
+      : null;
 
   return {
     ...pool,
@@ -93,17 +97,20 @@ async function getUniswapPools(
       "} " +
       "}";
 
-    const response = await fetch(
-      `https://gateway.thegraph.com/api/${apiKey}/subgraphs/id/${subgraphId}`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ query }),
-        cache: "no-store",
-      }
-    );
+    const graphUrl =
+      "https://gateway.thegraph.com/api/" +
+      apiKey +
+      "/subgraphs/id/" +
+      subgraphId;
+
+    const response = await fetch(graphUrl, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ query }),
+      cache: "no-store",
+    });
 
     if (!response.ok) {
       return {
@@ -111,7 +118,9 @@ async function getUniswapPools(
         chainId,
         status: "error",
         pools: [],
-        error: `The Graph HTTP ${response.status}`,
+        error:
+          "The Graph HTTP " +
+          response.status,
       };
     }
 
@@ -123,11 +132,15 @@ async function getUniswapPools(
         chainId,
         status: "error",
         pools: [],
-        error: data.errors[0]?.message ?? "Erro no The Graph",
+        error:
+          data.errors[0]?.message ??
+          "Erro no The Graph",
       };
     }
 
-    const pools = (data?.data?.pools ?? []).map((pool: any) =>
+    const pools = (
+      data?.data?.pools ?? []
+    ).map((pool: any) =>
       addVolTvl({
         ...pool,
         network,
@@ -149,7 +162,9 @@ async function getUniswapPools(
       chainId,
       status: "error",
       pools: [],
-      error: error?.message ?? "Erro desconhecido",
+      error:
+        error?.message ??
+        "Erro desconhecido",
     };
   }
 }
@@ -160,7 +175,8 @@ async function getDexPaprikaPools(
   dexName: string
 ) {
   try {
-    const apiKey = process.env.DEXPAPRIKA_API_KEY || "";
+    const apiKey =
+      process.env.DEXPAPRIKA_API_KEY || "";
 
     if (!apiKey) {
       return {
@@ -168,16 +184,20 @@ async function getDexPaprikaPools(
         chainId,
         status: "error",
         pools: [],
-        error: "DEXPAPRIKA_API_KEY não configurada",
+        error:
+          "DEXPAPRIKA_API_KEY não configurada",
       };
     }
 
     const url =
-      `https://api.dexpaprika.com/networks/${network}/pools/search` +
-      `?dex_name=${dexName}` +
-      `&order_by=volume_usd_24h` +
-      `&sort=desc` +
-      `&limit=100`;
+      "https://api.dexpaprika.com/networks/" +
+      network +
+      "/pools/search" +
+      "?dex_name=" +
+      dexName +
+      "&order_by=volume_usd_24h" +
+      "&sort=desc" +
+      "&limit=100";
 
     const response = await fetch(url, {
       headers: {
@@ -193,37 +213,53 @@ async function getDexPaprikaPools(
         chainId,
         status: "error",
         pools: [],
-        error: `DexPaprika HTTP ${response.status}`,
+        error:
+          "DexPaprika HTTP " +
+          response.status,
       };
     }
 
     const data = await response.json();
 
-    const pools = Array.isArray(data?.results)
+    const pools = Array.isArray(
+      data?.results
+    )
       ? data.results.map((pool: any) => {
-          const tokens = Array.isArray(pool.tokens)
-            ? pool.tokens
-            : [];
+          const tokens =
+            Array.isArray(pool.tokens)
+              ? pool.tokens
+              : [];
 
           return addVolTvl({
             id: pool.id ?? null,
             network,
             chainId,
             dex: "Uniswap V3",
-            dexId: pool.dex_id ?? dexName,
+            dexId:
+              pool.dex_id ??
+              dexName,
             volume24hUsd:
-              pool.volume_usd_24h ?? null,
+              pool.volume_usd_24h ??
+              null,
             liquidityUsd:
-              pool.liquidity_usd ?? null,
+              pool.liquidity_usd ??
+              null,
             transactions24h:
-              pool.transactions_24h ?? null,
+              pool.transactions_24h ??
+              null,
             priceUsd:
-              pool.price_usd ?? null,
+              pool.price_usd ??
+              null,
             priceChange24h:
-              pool.price_change_percentage_24h ?? null,
+              pool.price_change_percentage_24h ??
+              null,
             tokens,
-            token0: tokens[0] ?? null,
-            token1: tokens[1] ?? null,
+            token0:
+              tokens[0] ??
+              null,
+            token1:
+              tokens[1] ??
+              null,
           });
         })
       : [];
@@ -233,8 +269,11 @@ async function getDexPaprikaPools(
       chainId,
       status: "online",
       pools,
-      hasNextPage: Boolean(data?.has_next_page),
-      nextCursor: data?.next_cursor ?? null,
+      hasNextPage:
+        Boolean(data?.has_next_page),
+      nextCursor:
+        data?.next_cursor ??
+        null,
     };
   } catch (error: any) {
     return {
@@ -242,14 +281,17 @@ async function getDexPaprikaPools(
       chainId,
       status: "error",
       pools: [],
-      error: error?.message ?? "Erro DexPaprika",
+      error:
+        error?.message ??
+        "Erro DexPaprika",
     };
   }
 }
 
 async function getProjectXPools() {
   try {
-    const apiKey = process.env.DEXPAPRIKA_API_KEY || "";
+    const apiKey =
+      process.env.DEXPAPRIKA_API_KEY || "";
 
     if (!apiKey) {
       return {
@@ -257,7 +299,8 @@ async function getProjectXPools() {
         chainId: 999,
         status: "error",
         pools: [],
-        error: "DEXPAPRIKA_API_KEY não configurada",
+        error:
+          "DEXPAPRIKA_API_KEY não configurada",
       };
     }
 
@@ -282,22 +325,28 @@ async function getProjectXPools() {
         chainId: 999,
         status: "error",
         pools: [],
-        error: `Project X HTTP ${response.status}`,
+        error:
+          "Project X HTTP " +
+          response.status,
       };
     }
 
     const data = await response.json();
 
-    const pools = (data?.results ?? []).map((pool: any) =>
+    const pools = (
+      data?.results ?? []
+    ).map((pool: any) =>
       addVolTvl({
         ...pool,
         network: "HyperEVM",
         chainId: 999,
         dex: "Project X",
         liquidityUsd:
-          pool.liquidity_usd ?? null,
+          pool.liquidity_usd ??
+          null,
         volume24hUsd:
-          pool.volume_usd_24h ?? null,
+          pool.volume_usd_24h ??
+          null,
       })
     );
 
@@ -306,8 +355,11 @@ async function getProjectXPools() {
       chainId: 999,
       status: "online",
       pools,
-      hasNextPage: Boolean(data?.has_next_page),
-      nextCursor: data?.next_cursor ?? null,
+      hasNextPage:
+        Boolean(data?.has_next_page),
+      nextCursor:
+        data?.next_cursor ??
+        null,
     };
   } catch (error: any) {
     return {
@@ -315,17 +367,22 @@ async function getProjectXPools() {
       chainId: 999,
       status: "error",
       pools: [],
-      error: error?.message ?? "Erro Project X",
+      error:
+        error?.message ??
+        "Erro Project X",
     };
   }
 }
 
 function isXStock(symbol: any) {
-  if (!symbol) return false;
+  if (!symbol) {
+    return false;
+  }
 
-  const value = String(symbol).toUpperCase();
+  const value =
+    String(symbol).toUpperCase();
 
-  return [
+  const symbols = [
     "AAPLX",
     "AMZNX",
     "GOOGLX",
@@ -337,20 +394,29 @@ function isXStock(symbol: any) {
     "SPYX",
     "QQQX",
     "META",
-  ].some((item) => value.includes(item));
+  ];
+
+  return symbols.some((item) =>
+    value.includes(item)
+  );
 }
 
 async function getRaydiumPools() {
   try {
-    const response = await fetch(
-      "https://api-v3.raydium.io/pools/info/list?poolType=all&poolSortField=volume24h&sortType=desc&pageSize=100&page=1",
-      {
-        headers: {
-          Accept: "application/json",
-        },
-        cache: "no-store",
-      }
-    );
+    const url =
+      "https://api-v3.raydium.io/pools/info/list" +
+      "?poolType=all" +
+      "&poolSortField=volume24h" +
+      "&sortType=desc" +
+      "&pageSize=100" +
+      "&page=1";
+
+    const response = await fetch(url, {
+      headers: {
+        Accept: "application/json",
+      },
+      cache: "no-store",
+    });
 
     if (!response.ok) {
       return {
@@ -359,7 +425,9 @@ async function getRaydiumPools() {
         status: "error",
         pools: [],
         xStocksTotal: 0,
-        error: `Raydium HTTP ${response.status}`,
+        error:
+          "Raydium HTTP " +
+          response.status,
       };
     }
 
@@ -370,78 +438,80 @@ async function getRaydiumPools() {
       data?.data ??
       [];
 
-    const pools = raw.map((pool: any) => {
-      const token0 = {
-        id:
-          pool.mintA?.address ??
-          pool.mintA ??
-          null,
-        symbol:
-          pool.mintA?.symbol ??
-          null,
-        name:
-          pool.mintA?.name ??
-          null,
-      };
+    const pools = raw.map(
+      (pool: any) => {
+        const token0 = {
+          id:
+            pool.mintA?.address ??
+            pool.mintA ??
+            null,
+          symbol:
+            pool.mintA?.symbol ??
+            null,
+          name:
+            pool.mintA?.name ??
+            null,
+        };
 
-      const token1 = {
-        id:
-          pool.mintB?.address ??
-          pool.mintB ??
-          null,
-        symbol:
-          pool.mintB?.symbol ??
-          null,
-        name:
-          pool.mintB?.name ??
-          null,
-      };
+        const token1 = {
+          id:
+            pool.mintB?.address ??
+            pool.mintB ??
+            null,
+          symbol:
+            pool.mintB?.symbol ??
+            null,
+          name:
+            pool.mintB?.name ??
+            null,
+        };
 
-      const xStock =
-        isXStock(token0.symbol) ||
-        isXStock(token1.symbol);
+        const xStock =
+          isXStock(token0.symbol) ||
+          isXStock(token1.symbol);
 
-      return addVolTvl({
-        id:
-          pool.id ??
-          pool.poolId ??
-          pool.lpMint ??
-          null,
-        network: "Solana",
-        chainId: 101,
-        dex: "Raydium",
-        type:
-          pool.type ??
-          pool.poolType ??
-          null,
-        token0,
-        token1,
-        liquidityUsd:
-          pool.tvl ??
-          pool.tvlUsd ??
-          null,
-        volume24hUsd:
-          pool.day?.volume ??
-          pool.volume24h ??
-          null,
-        fees24hUsd:
-          pool.day?.volumeFee ??
-          pool.day?.fees ??
-          null,
-        fee:
-          pool.feeRate ??
-          null,
-        apr:
-          pool.day?.apr ??
-          pool.apr24h ??
-          null,
-        category:
-          xStock
-            ? "xStocks"
-            : "General",
-        isXStock: xStock,
-      });
-    });
+        return addVolTvl({
+          id:
+            pool.id ??
+            pool.poolId ??
+            pool.lpMint ??
+            null,
+          network: "Solana",
+          chainId: 101,
+          dex: "Raydium",
+          type:
+            pool.type ??
+            pool.poolType ??
+            null,
+          token0,
+          token1,
+          liquidityUsd:
+            pool.tvl ??
+            pool.tvlUsd ??
+            null,
+          volume24hUsd:
+            pool.day?.volume ??
+            pool.volume24h ??
+            null,
+          fees24hUsd:
+            pool.day?.volumeFee ??
+            pool.day?.fees ??
+            null,
+          fee:
+            pool.feeRate ??
+            null,
+          apr:
+            pool.day?.apr ??
+            pool.apr24h ??
+            null,
+          category:
+            xStock
+              ? "xStocks"
+              : "General",
+          isXStock: xStock,
+        });
+      }
+    );
 
     return {
       network: "Solana",
@@ -450,7 +520,8 @@ async function getRaydiumPools() {
       pools,
       xStocksTotal:
         pools.filter(
-          (pool: any) => pool.isXStock
+          (pool: any) =>
+            pool.isXStock
         ).length,
     };
   } catch (error: any) {
@@ -469,15 +540,15 @@ async function getRaydiumPools() {
 
 async function getMeteoraPools() {
   try {
-    const response = await fetch(
-      "https://dlmm-api.meteora.ag/pair/all",
-      {
-        headers: {
-          Accept: "application/json",
-        },
-        cache: "no-store",
-      }
-    );
+    const url =
+      "https://dlmm-api.meteora.ag/pair/all";
+
+    const response = await fetch(url, {
+      headers: {
+        Accept: "application/json",
+      },
+      cache: "no-store",
+    });
 
     if (!response.ok) {
       return {
@@ -486,7 +557,9 @@ async function getMeteoraPools() {
         status: "error",
         pools: [],
         xStocksTotal: 0,
-        error: `Meteora HTTP ${response.status}`,
+        error:
+          "Meteora HTTP " +
+          response.status,
       };
     }
 
@@ -498,55 +571,61 @@ async function getMeteoraPools() {
         data?.data ??
         [];
 
-    const pools = raw.map((pool: any) => {
-      const token0 =
-        pool.token_x ??
-        pool.tokenX ??
-        {};
+    const pools = raw.map(
+      (pool: any) => {
+        const token0 =
+          pool.token_x ??
+          pool.tokenX ??
+          {};
 
-      const token1 =
-        pool.token_y ??
-        pool.tokenY ??
-        {};
+        const token1 =
+          pool.token_y ??
+          pool.tokenY ??
+          {};
 
-      const xStock =
-        isXStock(token0?.symbol) ||
-        isXStock(token1?.symbol);
+        const xStock =
+          isXStock(
+            token0?.symbol
+          ) ||
+          isXStock(
+            token1?.symbol
+          );
 
-      return addVolTvl({
-        id:
-          pool.address ??
-          pool.pool_address ??
-          pool.poolAddress ??
-          pool.id ??
-          null,
-        network: "Solana",
-        chainId: 101,
-        dex: "Meteora",
-        type:
-          pool.pool_type ??
-          pool.poolType ??
-          "DLMM",
-        token0,
-        token1,
-        liquidityUsd:
-          pool.liquidity ??
-          pool.liquidity_usd ??
-          null,
-        volume24hUsd:
-          pool.trade_volume_24h ??
-          pool.volume_24h ??
-          null,
-        fees24hUsd:
-          pool.fees_24h ??
-          null,
-        category:
-          xStock
-            ? "xStocks"
-            : "General",
-        isXStock: xStock,
-      });
-    });
+        return addVolTvl({
+          id:
+            pool.address ??
+            pool.pool_address ??
+            pool.poolAddress ??
+            pool.id ??
+            null,
+          network: "Solana",
+          chainId: 101,
+          dex: "Meteora",
+          type:
+            pool.pool_type ??
+            pool.poolType ??
+            "DLMM",
+          token0,
+          token1,
+          liquidityUsd:
+            pool.liquidity ??
+            pool.liquidity_usd ??
+            null,
+          volume24hUsd:
+            pool.trade_volume_24h ??
+            pool.volume_24h ??
+            null,
+          fees24hUsd:
+            pool.fees_24h ??
+            null,
+          category:
+            xStock
+              ? "xStocks"
+              : "General",
+          isXStock: xStock,
+        });
+      }
+    );
 
     return {
       network: "Solana",
@@ -555,7 +634,8 @@ async function getMeteoraPools() {
       pools,
       xStocksTotal:
         pools.filter(
-          (pool: any) => pool.isXStock
+          (pool: any) =>
+            pool.isXStock
         ).length,
     };
   } catch (error: any) {
@@ -574,15 +654,15 @@ async function getMeteoraPools() {
 
 async function getOrcaPools() {
   try {
-    const response = await fetch(
-      "https://api.orca.so/v2/solana/pools",
-      {
-        headers: {
-          Accept: "application/json",
-        },
-        cache: "no-store",
-      }
-    );
+    const url =
+      "https://api.orca.so/v2/solana/pools";
+
+    const response = await fetch(url, {
+      headers: {
+        Accept: "application/json",
+      },
+      cache: "no-store",
+    });
 
     if (!response.ok) {
       return {
@@ -591,7 +671,9 @@ async function getOrcaPools() {
         status: "error",
         pools: [],
         xStocksTotal: 0,
-        error: `Orca HTTP ${response.status}`,
+        error:
+          "Orca HTTP " +
+          response.status,
       };
     }
 
@@ -603,64 +685,70 @@ async function getOrcaPools() {
         data?.pools ??
         [];
 
-    const pools = raw.map((pool: any) => {
-      const token0 =
-        pool.tokenA ??
-        pool.token_a ??
-        pool.token0 ??
-        {};
+    const pools = raw.map(
+      (pool: any) => {
+        const token0 =
+          pool.tokenA ??
+          pool.token_a ??
+          pool.token0 ??
+          {};
 
-      const token1 =
-        pool.tokenB ??
-        pool.token_b ??
-        pool.token1 ??
-        {};
+        const token1 =
+          pool.tokenB ??
+          pool.token_b ??
+          pool.token1 ??
+          {};
 
-      const xStock =
-        isXStock(token0?.symbol) ||
-        isXStock(token1?.symbol);
+        const xStock =
+          isXStock(
+            token0?.symbol
+          ) ||
+          isXStock(
+            token1?.symbol
+          );
 
-      return addVolTvl({
-        id:
-          pool.address ??
-          pool.poolAddress ??
-          pool.id ??
-          null,
-        network: "Solana",
-        chainId: 101,
-        dex: "Orca",
-        type:
-          pool.type ??
-          pool.poolType ??
-          "Whirlpool",
-        token0,
-        token1,
-        fee:
-          pool.feeRate ??
-          pool.fee_rate ??
-          pool.feeTier ??
-          null,
-        liquidityUsd:
-          pool.tvlUsdc ??
-          pool.tvlUSD ??
-          pool.tvl ??
-          null,
-        volume24hUsd:
-          pool.volume24hUsdc ??
-          pool.volume24hUsd ??
-          pool.volume24h ??
-          null,
-        fees24hUsd:
-          pool.fees24hUsdc ??
-          pool.fees24hUsd ??
-          null,
-        category:
-          xStock
-            ? "xStocks"
-            : "General",
-        isXStock: xStock,
-      });
-    });
+        return addVolTvl({
+          id:
+            pool.address ??
+            pool.poolAddress ??
+            pool.id ??
+            null,
+          network: "Solana",
+          chainId: 101,
+          dex: "Orca",
+          type:
+            pool.type ??
+            pool.poolType ??
+            "Whirlpool",
+          token0,
+          token1,
+          fee:
+            pool.feeRate ??
+            pool.fee_rate ??
+            pool.feeTier ??
+            null,
+          liquidityUsd:
+            pool.tvlUsdc ??
+            pool.tvlUSD ??
+            pool.tvl ??
+            null,
+          volume24hUsd:
+            pool.volume24hUsdc ??
+            pool.volume24hUsd ??
+            pool.volume24h ??
+            null,
+          fees24hUsd:
+            pool.fees24hUsdc ??
+            pool.fees24hUsd ??
+            null,
+          category:
+            xStock
+              ? "xStocks"
+              : "General",
+          isXStock: xStock,
+        });
+      }
+    );
 
     return {
       network: "Solana",
@@ -669,144 +757,9 @@ async function getOrcaPools() {
       pools,
       xStocksTotal:
         pools.filter(
-          (pool: any) => pool.isXStock
+          (pool: any) =>
+            pool.isXStock
         ).length,
     };
   } catch (error: any) {
-    return {
-      network: "Solana",
-      chainId: 101,
-      status: "error",
-      pools: [],
-      xStocksTotal: 0,
-      error:
-        error?.message ??
-        "Erro Orca",
-    };
-  }
-}
-
-export async function GET() {
-  const [
-    ethereum,
-    arbitrum,
-    base,
-    unichain,
-    polygon,
-    arc,
-    robinhood,
-    projectX,
-    raydium,
-    meteora,
-    orca,
-  ] = await Promise.all([
-    getUniswapPools(
-      "Ethereum",
-      1,
-      SUBGRAPHS.ethereum
-    ),
-    getUniswapPools(
-      "Arbitrum",
-      42161,
-      SUBGRAPHS.arbitrum
-    ),
-    getUniswapPools(
-      "Base",
-      8453,
-      SUBGRAPHS.base
-    ),
-    getUniswapPools(
-      "Unichain",
-      130,
-      SUBGRAPHS.unichain
-    ),
-    getUniswapPools(
-      "Polygon",
-      137,
-      SUBGRAPHS.polygon
-    ),
-    getDexPaprikaPools(
-      "arc",
-      5042,
-      "uniswap_v3"
-    ),
-    getDexPaprikaPools(
-      "robinhood",
-      4663,
-      "uniswap_v3"
-    ),
-    getProjectXPools(),
-    getRaydiumPools(),
-    getMeteoraPools(),
-    getOrcaPools(),
-  ]);
-
-  const networks = [
-    ethereum,
-    arbitrum,
-    base,
-    unichain,
-    polygon,
-    arc,
-    robinhood,
-    projectX,
-    raydium,
-    meteora,
-    orca,
-  ];
-
-  const pools = networks.flatMap(
-    (network: any) =>
-      Array.isArray(network?.pools)
-        ? network.pools.map(
-            (pool: any) =>
-              addVolTvl(pool)
-          )
-        : []
-  );
-
-  return NextResponse.json({
-    source:
-      "The Graph + DexPaprika + Raydium + Meteora + Orca",
-
-    status: "online",
-
-    summary: {
-      ethereum:
-        ethereum.status,
-      arbitrum:
-        arbitrum.status,
-      base:
-        base.status,
-      unichain:
-        unichain.status,
-      polygon:
-        polygon.status,
-      arc:
-        arc.status,
-      robinhood:
-        robinhood.status,
-      projectX:
-        projectX.status,
-      raydium:
-        raydium.status,
-      raydiumXStocks:
-        raydium.xStocksTotal ?? 0,
-      meteora:
-        meteora.status,
-      meteoraXStocks:
-        meteora.xStocksTotal ?? 0,
-      orca:
-        orca.status,
-      orcaXStocks:
-        orca.xStocksTotal ?? 0,
-    },
-
-    allowedNetworks: NETWORKS,
-
-    pools,
-
-    networks,
-  });
-}
-```
+    return
