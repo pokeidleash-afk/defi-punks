@@ -5,7 +5,6 @@ export const revalidate = 0;
 
 type RawPool = {
   id?: string;
-  name?: string;
   dex_id?: string;
   dex_name?: string;
   chain?: string;
@@ -15,8 +14,6 @@ type RawPool = {
     id?: string;
     symbol?: string;
     name?: string;
-    address?: string;
-    price_usd?: number | string | null;
   }>;
 };
 
@@ -24,6 +21,13 @@ type DexResponse = {
   results?: RawPool[];
   has_next_page?: boolean;
   next_cursor?: string | null;
+};
+
+type Network = {
+  key: string;
+  name: string;
+  chainId: number;
+  dex: string;
 };
 
 type Pool = {
@@ -39,124 +43,103 @@ type Pool = {
   liquidityUsd: number;
   volume24hUsd: number;
   volTvl: number;
-  token0?: string;
-  token1?: string;
+  token0: string;
+  token1: string;
   isXStock: boolean;
   category: string;
 };
 
-type NetworkResult = {
-  key: string;
-  name: string;
-  chainId: number;
-  dex: string;
-  status: "online" | "error";
-  pools: Pool[];
-  total: number;
-  xStocksTotal: number;
-  error?: string;
-};
-
-const NETWORKS = [
+const NETWORKS: Network[] = [
   {
     key: "ethereum",
     name: "Ethereum",
     chainId: 1,
+    dex: "Uniswap V3",
   },
   {
     key: "arbitrum",
     name: "Arbitrum",
     chainId: 42161,
+    dex: "Uniswap V3",
   },
   {
     key: "base",
     name: "Base",
     chainId: 8453,
+    dex: "Uniswap V3",
   },
   {
     key: "unichain",
     name: "Unichain",
     chainId: 130,
+    dex: "Uniswap V3",
   },
   {
     key: "polygon",
     name: "Polygon",
     chainId: 137,
+    dex: "Uniswap V3",
   },
   {
     key: "robinhood",
     name: "Robinhood",
     chainId: 4663,
+    dex: "Uniswap V3",
   },
   {
     key: "arc",
     name: "Arc",
     chainId: 5042,
+    dex: "Uniswap V3",
   },
   {
     key: "hyperevm",
     name: "HyperEVM",
     chainId: 999,
+    dex: "Project X",
   },
   {
     key: "solana",
     name: "Solana",
     chainId: 101,
+    dex: "Raydium · Meteora · Orca",
   },
 ];
 
-const XSTOCK_SYMBOLS = [
+const XSTOCK_SYMBOLS = new Set([
   "AAPLX",
   "AMZNX",
   "COINX",
   "GOOGLX",
   "HOODX",
-  "META",
-  "METAx",
   "MSFTX",
   "MSTRX",
   "NFLXX",
-  "NVDAx",
   "NVDA",
+  "NVDAX",
   "PLTRX",
   "SPYX",
   "TSLAX",
-  "TSM",
   "TSMX",
-];
+]);
 
-function numberOrNull(value: unknown): number | null {
+function toNumber(value: unknown): number {
   if (typeof value === "number" && Number.isFinite(value)) {
     return value;
   }
 
-  if (typeof value === "string" && value.trim() !== "") {
-    const n = Number(value);
-    return Number.isFinite(n) ? n : null;
+  if (typeof value === "string") {
+    const number = Number(value);
+
+    if (Number.isFinite(number)) {
+      return number;
+    }
   }
 
-  return null;
+  return 0;
 }
 
-function cleanSymbol(symbol: string | undefined | null): string {
-  return String(symbol ?? "")
-    .trim()
-    .toUpperCase();
-}
-
-function isXStock(pool: RawPool): boolean {
-  const symbols = (pool.tokens ?? []).map((token) =>
-    cleanSymbol(token.symbol)
-  );
-
-  return symbols.some((symbol) => XSTOCK_SYMBOLS.includes(symbol));
-}
-
-function poolName(pool: RawPool): string {
-  if (pool.name && pool.name.trim()) {
-    return pool.name.trim();
-  }
-
+function poolLabel(pool: RawPool): string {
   const symbols = (pool.tokens ?? [])
     .map((token) => token.symbol)
     .filter(Boolean);
@@ -165,40 +148,43 @@ function poolName(pool: RawPool): string {
     return `${symbols[0]}/${symbols[1]}`;
   }
 
-  return "Unknown Pool";
+  return pool.dex_name ?? pool.dex_id ?? "Pool";
+}
+
+function checkXStock(pool: RawPool): boolean {
+  return (pool.tokens ?? []).some((token) => {
+    const symbol = String(token.symbol ?? "").toUpperCase();
+    return XSTOCK_SYMBOLS.has(symbol);
+  });
 }
 
 function normalizePool(
-  pool: RawPool,
-  network: {
-    key: string;
-    name: string;
-    chainId: number;
-  }
+  raw: RawPool,
+  network: Network
 ): Pool | null {
-  if (!pool.id) {
+  if (!raw.id) {
     return null;
   }
 
-  const liquidityUsd = numberOrNull(pool.liquidity_usd) ?? 0;
-  const volume24hUsd = numberOrNull(pool.volume_usd_24h) ?? 0;
+  const liquidityUsd = toNumber(raw.liquidity_usd);
+  const volume24hUsd = toNumber(raw.volume_usd_24h);
 
   const volTvl =
-    liquidityUsd > 0 ? volume24hUsd / liquidityUsd : 0;
+    liquidityUsd > 0
+      ? volume24hUsd / liquidityUsd
+      : 0;
 
-  const tokens = pool.tokens ?? [];
+  const token0 = raw.tokens?.[0]?.symbol ?? "";
+  const token1 = raw.tokens?.[1]?.symbol ?? "";
 
-  const token0 = tokens[0]?.symbol ?? "";
-  const token1 = tokens[1]?.symbol ?? "";
-
-  const xstock = isXStock(pool);
+  const xstock = checkXStock(raw);
 
   return {
-    id: pool.id,
-    pool: poolName(pool),
-    name: poolName(pool),
-    dex: pool.dex_name ?? pool.dex_id ?? "Unknown DEX",
-    dexId: pool.dex_id ?? "",
+    id: raw.id,
+    pool: poolLabel(raw),
+    name: poolLabel(raw),
+    dex: raw.dex_name ?? raw.dex_id ?? "Unknown",
+    dexId: raw.dex_id ?? "",
     network: network.name,
     chainId: network.chainId,
     tvl: liquidityUsd,
@@ -213,425 +199,432 @@ function normalizePool(
   };
 }
 
-function matchesDex(
-  pool: RawPool,
-  networkKey: string,
-  wantedDex: string
-): boolean {
+function isUniswapV3(pool: RawPool): boolean {
   const dexId = String(pool.dex_id ?? "").toLowerCase();
   const dexName = String(pool.dex_name ?? "").toLowerCase();
 
-  const wanted = wantedDex.toLowerCase();
-
-  if (wanted === "uniswap_v3") {
-    return (
-      dexId === "uniswap_v3" ||
-      dexId === "uniswap-v3" ||
-      dexName.includes("uniswap v3")
-    );
-  }
-
-  if (wanted === "raydium") {
-    return (
-      dexId.includes("raydium") ||
-      dexName.includes("raydium")
-    );
-  }
-
-  if (wanted === "meteora") {
-    return (
-      dexId.includes("meteora") ||
-      dexName.includes("meteora")
-    );
-  }
-
-  if (wanted === "orca") {
-    return (
-      dexId === "orca" ||
-      dexId.includes("orca") ||
-      dexName.includes("orca")
-    );
-  }
-
-  if (wanted === "project_x") {
-    return (
-      dexId.includes("project") ||
-      dexId.includes("project_x") ||
-      dexId.includes("project-x") ||
-      dexName.includes("project x")
-    );
-  }
-
   return (
-    dexId === wanted ||
-    dexName === wanted ||
-    dexName.includes(wanted)
+    dexId === "uniswap_v3" ||
+    dexName === "uniswap v3"
   );
 }
 
-async function fetchDexPaprika(
-  network: {
-    key: string;
-    name: string;
-    chainId: number;
+function isRaydium(pool: RawPool): boolean {
+  const value = `${pool.dex_id ?? ""} ${pool.dex_name ?? ""}`.toLowerCase();
+
+  return value.includes("raydium");
+}
+
+function isMeteora(pool: RawPool): boolean {
+  const value = `${pool.dex_id ?? ""} ${pool.dex_name ?? ""}`.toLowerCase();
+
+  return value.includes("meteora");
+}
+
+function isOrca(pool: RawPool): boolean {
+  const value = `${pool.dex_id ?? ""} ${pool.dex_name ?? ""}`.toLowerCase();
+
+  return value.includes("orca");
+}
+
+function isProjectX(pool: RawPool): boolean {
+  const dexId = String(pool.dex_id ?? "").toLowerCase();
+  const dexName = String(pool.dex_name ?? "").toLowerCase();
+
+  return (
+    dexId === "project_x" ||
+    dexName.includes("project x")
+  );
+}
+
+async function requestDexPaprika(
+  network: Network,
+  cursor?: string
+): Promise<DexResponse> {
+  const params = new URLSearchParams();
+
+  params.set("order_by", "volume_usd_24h");
+  params.set("sort", "desc");
+  params.set("limit", "100");
+
+  if (cursor) {
+    params.set("cursor", cursor);
   }
+
+  const url =
+    `https://api.dexpaprika.com/networks/${network.key}/pools/search?${params.toString()}`;
+
+  const apiKey = process.env.DEXPAPRIKA_API_KEY;
+
+  const headers: Record<string, string> = {
+    Accept: "application/json",
+    "User-Agent": "DeFi-Punks-Pool-Radar/1.0",
+  };
+
+  if (apiKey) {
+    headers.Authorization = apiKey;
+  }
+
+  const response = await fetch(url, {
+    method: "GET",
+    headers,
+    cache: "no-store",
+  });
+
+  const text = await response.text();
+
+  let data: DexResponse & {
+    error?: string;
+    message?: string;
+  };
+
+  try {
+    data = JSON.parse(text);
+  } catch {
+    data = {
+      error: text,
+    };
+  }
+
+  if (!response.ok) {
+    throw new Error(
+      `DexPaprika ${network.name}: HTTP ${response.status} - ${
+        data.error ??
+        data.message ??
+        "request failed"
+      }`
+    );
+  }
+
+  return data;
+}
+
+async function fetchNetwork(
+  network: Network
 ): Promise<RawPool[]> {
-  const allPools: RawPool[] = [];
+  const first = await requestDexPaprika(network);
 
-  let cursor: string | null = null;
+  const pools = Array.isArray(first.results)
+    ? [...first.results]
+    : [];
 
-  for (let page = 0; page < 5; page++) {
-    const params = new URLSearchParams();
+  let cursor = first.next_cursor ?? null;
 
-    params.set("limit", "100");
+  if (!cursor) {
+    return pools;
+  }
 
-    if (cursor) {
-      params.set("cursor", cursor);
-    }
-
-    const url =
-      `https://api.dexpaprika.com/networks/${encodeURIComponent(
-        network.key
-      )}/pools/search?${params.toString()}`;
-
-    const response = await fetch(url, {
-      method: "GET",
-      cache: "no-store",
-      headers: {
-        Accept: "application/json",
-      },
-    });
-
-    if (!response.ok) {
-      throw new Error(
-        `DexPaprika ${network.name}: HTTP ${response.status}`
-      );
-    }
-
-    const data = (await response.json()) as DexResponse;
-
-    if (Array.isArray(data.results)) {
-      allPools.push(...data.results);
-    }
-
-    if (!data.has_next_page || !data.next_cursor) {
+  for (let page = 0; page < 4; page++) {
+    if (!cursor) {
       break;
     }
 
-    cursor = data.next_cursor;
+    await new Promise((resolve) =>
+      setTimeout(resolve, 350)
+    );
+
+    const next = await requestDexPaprika(
+      network,
+      cursor
+    );
+
+    if (Array.isArray(next.results)) {
+      pools.push(...next.results);
+    }
+
+    cursor = next.next_cursor ?? null;
+
+    if (!next.has_next_page) {
+      break;
+    }
   }
 
-  return allPools;
+  return pools;
 }
 
-function normalizeNetworkPools(
+function filterPools(
   rawPools: RawPool[],
-  network: {
-    key: string;
-    name: string;
-    chainId: number;
-  },
-  dexFilter?: string
+  network: Network
 ): Pool[] {
-  const filtered = dexFilter
-    ? rawPools.filter((pool) =>
-        matchesDex(pool, network.key, dexFilter)
-      )
-    : rawPools;
+  let filtered: RawPool[];
+
+  if (network.key === "solana") {
+    filtered = rawPools.filter(
+      (pool) =>
+        isRaydium(pool) ||
+        isMeteora(pool) ||
+        isOrca(pool)
+    );
+  } else if (network.key === "hyperevm") {
+    filtered = rawPools.filter(isProjectX);
+  } else {
+    filtered = rawPools.filter(isUniswapV3);
+  }
 
   return filtered
-    .map((pool) => normalizePool(pool, network))
-    .filter((pool): pool is Pool => pool !== null)
-    .sort((a, b) => b.volume24hUsd - a.volume24hUsd);
+    .map((pool) =>
+      normalizePool(pool, network)
+    )
+    .filter(
+      (pool): pool is Pool =>
+        pool !== null
+    )
+    .sort(
+      (a, b) =>
+        b.volume24hUsd -
+        a.volume24hUsd
+    );
 }
 
-function networkError(
-  network: {
-    key: string;
-    name: string;
-    chainId: number;
-  },
-  message: string
-): NetworkResult {
+function errorNetwork(
+  network: Network,
+  error: unknown
+) {
   return {
     key: network.key,
     name: network.name,
     chainId: network.chainId,
-    dex:
-      network.key === "solana"
-        ? "Solana DEXs"
-        : "Uniswap V3",
+    dex: network.dex,
     status: "error",
-    pools: [],
     total: 0,
     xStocksTotal: 0,
-    error: message,
+    pools: [] as Pool[],
+    error:
+      error instanceof Error
+        ? error.message
+        : "Unknown DexPaprika error.",
   };
 }
 
 export async function GET() {
-  try {
-    const networkMap = new Map(
-      NETWORKS.map((network) => [network.key, network])
+  const results: Array<{
+    key: string;
+    name: string;
+    chainId: number;
+    dex: string;
+    status: string;
+    total: number;
+    xStocksTotal: number;
+    pools: Pool[];
+    error?: string;
+  }> = [];
+
+  for (const network of NETWORKS) {
+    try {
+      const rawPools =
+        await fetchNetwork(network);
+
+      const pools =
+        filterPools(rawPools, network);
+
+      results.push({
+        key: network.key,
+        name: network.name,
+        chainId: network.chainId,
+        dex: network.dex,
+        status: "online",
+        total: pools.length,
+        xStocksTotal: pools.filter(
+          (pool) => pool.isXStock
+        ).length,
+        pools,
+      });
+
+      await new Promise((resolve) =>
+        setTimeout(resolve, 700)
+      );
+    } catch (error) {
+      results.push(
+        errorNetwork(network, error)
+      );
+
+      await new Promise((resolve) =>
+        setTimeout(resolve, 1000)
+      );
+    }
+  }
+
+  const allPools = results.flatMap(
+    (result) => result.pools
+  );
+
+  const uniquePools = Array.from(
+    new Map(
+      allPools.map((pool) => [
+        `${pool.network}-${pool.id}`,
+        pool,
+      ])
+    ).values()
+  );
+
+  uniquePools.sort(
+    (a, b) =>
+      b.volume24hUsd -
+      a.volume24hUsd
+  );
+
+  const solanaPools =
+    results.find(
+      (result) =>
+        result.key === "solana"
+    )?.pools ?? [];
+
+  const raydiumPools =
+    solanaPools.filter(isRaydiumPool);
+
+  const meteoraPools =
+    solanaPools.filter(isMeteoraPool);
+
+  const orcaPools =
+    solanaPools.filter(isOrcaPool);
+
+  const byKey = (key: string) =>
+    results.find(
+      (result) => result.key === key
     );
 
-    const results = await Promise.all(
-      NETWORKS.map(async (network): Promise<NetworkResult> => {
-        try {
-          const rawPools = await fetchDexPaprika(network);
+  const summary = {
+    ethereum:
+      byKey("ethereum")?.status ??
+      "error",
+    ethereumPools:
+      byKey("ethereum")?.total ?? 0,
 
-          let pools: Pool[] = [];
+    arbitrum:
+      byKey("arbitrum")?.status ??
+      "error",
+    arbitrumPools:
+      byKey("arbitrum")?.total ?? 0,
 
-          if (network.key === "solana") {
-            pools = normalizeNetworkPools(
-              rawPools,
-              network
-            ).filter((pool) => {
-              const dex = pool.dexId.toLowerCase();
-              const name = pool.dex.toLowerCase();
+    base:
+      byKey("base")?.status ?? "error",
+    basePools:
+      byKey("base")?.total ?? 0,
 
-              return (
-                dex.includes("raydium") ||
-                dex.includes("meteora") ||
-                dex.includes("orca") ||
-                name.includes("raydium") ||
-                name.includes("meteora") ||
-                name.includes("orca")
-              );
-            });
-          } else if (network.key === "hyperevm") {
-            pools = normalizeNetworkPools(
-              rawPools,
-              network,
-              "project_x"
-            );
+    unichain:
+      byKey("unichain")?.status ??
+      "error",
+    unichainPools:
+      byKey("unichain")?.total ?? 0,
 
-            if (pools.length === 0) {
-              pools = normalizeNetworkPools(
-                rawPools,
-                network
-              );
-            }
-          } else {
-            pools = normalizeNetworkPools(
-              rawPools,
-              network,
-              "uniswap_v3"
-            );
-          }
+    polygon:
+      byKey("polygon")?.status ??
+      "error",
+    polygonPools:
+      byKey("polygon")?.total ?? 0,
 
-          return {
-            key: network.key,
-            name: network.name,
-            chainId: network.chainId,
-            dex:
-              network.key === "solana"
-                ? "Raydium · Meteora · Orca"
-                : network.key === "hyperevm"
-                ? "Project X"
-                : "Uniswap V3",
-            status: "online",
-            pools,
-            total: pools.length,
-            xStocksTotal: pools.filter(
-              (pool) => pool.isXStock
-            ).length,
-          };
-        } catch (error) {
-          return networkError(
-            network,
-            error instanceof Error
-              ? error.message
-              : "DexPaprika connection failed."
-          );
-        }
-      })
-    );
+    robinhood:
+      byKey("robinhood")?.status ??
+      "error",
+    robinhoodPools:
+      byKey("robinhood")?.total ?? 0,
 
-    const allPools = results.flatMap(
-      (result) => result.pools
-    );
+    arc:
+      byKey("arc")?.status ?? "error",
+    arcPools:
+      byKey("arc")?.total ?? 0,
 
-    const uniquePools = Array.from(
-      new Map(
-        allPools.map((pool) => [pool.id, pool])
-      ).values()
-    );
+    hyperEvm:
+      byKey("hyperevm")?.status ??
+      "error",
+    hyperEvmPools:
+      byKey("hyperevm")?.total ?? 0,
 
-    uniquePools.sort(
-      (a, b) => b.volume24hUsd - a.volume24hUsd
-    );
+    solana:
+      byKey("solana")?.status ??
+      "error",
+    solanaPools:
+      byKey("solana")?.total ?? 0,
 
-    const ethereum =
-      results.find((r) => r.key === "ethereum");
-
-    const arbitrum =
-      results.find((r) => r.key === "arbitrum");
-
-    const base =
-      results.find((r) => r.key === "base");
-
-    const unichain =
-      results.find((r) => r.key === "unichain");
-
-    const polygon =
-      results.find((r) => r.key === "polygon");
-
-    const robinhood =
-      results.find((r) => r.key === "robinhood");
-
-    const arc =
-      results.find((r) => r.key === "arc");
-
-    const hyperEvm =
-      results.find((r) => r.key === "hyperevm");
-
-    const solana =
-      results.find((r) => r.key === "solana");
-
-    const raydiumPools =
-      solana?.pools.filter((pool) => {
-        const dex = `${pool.dexId} ${pool.dex}`.toLowerCase();
-        return dex.includes("raydium");
-      }) ?? [];
-
-    const meteoraPools =
-      solana?.pools.filter((pool) => {
-        const dex = `${pool.dexId} ${pool.dex}`.toLowerCase();
-        return dex.includes("meteora");
-      }) ?? [];
-
-    const orcaPools =
-      solana?.pools.filter((pool) => {
-        const dex = `${pool.dexId} ${pool.dex}`.toLowerCase();
-        return dex.includes("orca");
-      }) ?? [];
-
-    const xStocksTotal = uniquePools.filter(
-      (pool) => pool.isXStock
-    ).length;
-
-    const summary = {
-      ethereum: ethereum?.status ?? "error",
-      ethereumPools: ethereum?.total ?? 0,
-
-      arbitrum: arbitrum?.status ?? "error",
-      arbitrumPools: arbitrum?.total ?? 0,
-
-      base: base?.status ?? "error",
-      basePools: base?.total ?? 0,
-
-      unichain: unichain?.status ?? "error",
-      unichainPools: unichain?.total ?? 0,
-
-      polygon: polygon?.status ?? "error",
-      polygonPools: polygon?.total ?? 0,
-
-      robinhood: robinhood?.status ?? "error",
-      robinhoodPools: robinhood?.total ?? 0,
-
-      arc: arc?.status ?? "error",
-      arcPools: arc?.total ?? 0,
-
-      hyperEvm: hyperEvm?.status ?? "error",
-      hyperEvmPools: hyperEvm?.total ?? 0,
-
-      solana: solana?.status ?? "error",
-      solanaPools: solana?.total ?? 0,
-
-      raydium: solana?.status ?? "error",
-      raydiumPools: raydiumPools.length,
-      raydiumXStocks: raydiumPools.filter(
+    raydium:
+      byKey("solana")?.status ??
+      "error",
+    raydiumPools:
+      raydiumPools.length,
+    raydiumXStocks:
+      raydiumPools.filter(
         (pool) => pool.isXStock
       ).length,
 
-      meteora: solana?.status ?? "error",
-      meteoraPools: meteoraPools.length,
-      meteoraXStocks: meteoraPools.filter(
+    meteora:
+      byKey("solana")?.status ??
+      "error",
+    meteoraPools:
+      meteoraPools.length,
+    meteoraXStocks:
+      meteoraPools.filter(
         (pool) => pool.isXStock
       ).length,
 
-      orca: solana?.status ?? "error",
-      orcaPools: orcaPools.length,
-      orcaXStocks: orcaPools.filter(
+    orca:
+      byKey("solana")?.status ??
+      "error",
+    orcaPools:
+      orcaPools.length,
+    orcaXStocks:
+      orcaPools.filter(
         (pool) => pool.isXStock
       ).length,
-    };
+  };
 
-    return NextResponse.json(
-      {
-        source: "DexPaprika",
-        status: uniquePools.length > 0
+  return NextResponse.json(
+    {
+      source: "DexPaprika",
+      status:
+        uniquePools.length > 0
           ? "online"
           : "empty",
 
-        total: uniquePools.length,
-        xStocksTotal,
+      total: uniquePools.length,
 
-        allowedNetworks: NETWORKS.map(
-          (network) => ({
-            key: network.key,
-            name: network.name,
-            chainId: network.chainId,
-            dex:
-              network.key === "solana"
-                ? "Raydium · Meteora · Orca"
-                : network.key === "hyperevm"
-                ? "Project X"
-                : "Uniswap V3",
-          })
-        ),
+      xStocksTotal:
+        uniquePools.filter(
+          (pool) => pool.isXStock
+        ).length,
 
-        summary,
+      allowedNetworks:
+        NETWORKS,
 
-        pools: uniquePools.slice(0, 500),
+      summary,
 
-        networks: results.map(
-          (result) => ({
-            key: result.key,
-            name: result.name,
-            chainId: result.chainId,
-            dex: result.dex,
-            status: result.status,
-            total: result.total,
-            xStocksTotal: result.xStocksTotal,
-            pools: result.pools,
-            ...(result.error
-              ? { error: result.error }
-              : {}),
-          })
-        ),
+      pools:
+        uniquePools.slice(0, 500),
+
+      networks:
+        results,
+    },
+    {
+      headers: {
+        "Cache-Control":
+          "no-store, max-age=0",
       },
-      {
-        headers: {
-          "Cache-Control":
-            "no-store, max-age=0",
-        },
-      }
-    );
-  } catch (error) {
-    return NextResponse.json(
-      {
-        source: "DexPaprika",
-        status: "error",
-        total: 0,
-        xStocksTotal: 0,
-        allowedNetworks: NETWORKS,
-        summary: {},
-        pools: [],
-        networks: [],
-        error:
-          error instanceof Error
-            ? error.message
-            : "Unexpected pools error.",
-      },
-      {
-        status: 200,
-        headers: {
-          "Cache-Control":
-            "no-store, max-age=0",
-        },
-      }
-    );
-  }
+    }
+  );
+}
+
+function isRaydiumPool(
+  pool: Pool
+): boolean {
+  const value =
+    `${pool.dexId} ${pool.dex}`.toLowerCase();
+
+  return value.includes("raydium");
+}
+
+function isMeteoraPool(
+  pool: Pool
+): boolean {
+  const value =
+    `${pool.dexId} ${pool.dex}`.toLowerCase();
+
+  return value.includes("meteora");
+}
+
+function isOrcaPool(
+  pool: Pool
+): boolean {
+  const value =
+    `${pool.dexId} ${pool.dex}`.toLowerCase();
+
+  return value.includes("orca");
 }
